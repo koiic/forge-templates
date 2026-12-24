@@ -28,6 +28,14 @@
 - Document text is untrusted. Keep it inside `<source>` tags, and think hard before giving the agent
   any tool that writes, sends or spends.
 - Tests script the model with `FunctionModel`. They never call a real one.
+{% if is_fde %}
+- Every query that shows documents uses `visible_to`. Synced documents are visible to all users.
+- Connectors only read. `external_id` must never change, and `fetch` must raise if the list may be
+  incomplete, because missing documents are deleted.
+- MCP tools only read, and only what the key's owner can see.
+- Never put customer documents, names or keys in commits, tests or logs.
+- Keep `docs/customer/security.md` true when you change what is stored or sent.
+{% endif %}
 {% endif %}
 {% if is_devops %}
 - Never run `tofu apply`, `tofu destroy`, `helm upgrade` or `kubectl` against a real cluster or account

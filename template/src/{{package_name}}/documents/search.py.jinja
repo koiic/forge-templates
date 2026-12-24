@@ -16,7 +16,11 @@ from sqlalchemy.dialects.postgresql import TSQUERY, plainto_tsquery
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..embeddings import embed_query
+{% if is_fde %}
+from .models import Chunk, Document, visible_to
+{% else %}
 from .models import Chunk, Document
+{% endif %}
 
 CANDIDATES = 20
 
@@ -27,6 +31,9 @@ class Passage:
     document_id: UUID
     title: str
     text: str
+{% if is_fde %}
+    url: str | None
+{% endif %}
 
 
 def fuse(rankings: Sequence[Sequence[UUID]], k: int = 60) -> list[UUID]:
@@ -54,10 +61,14 @@ async def search(session: AsyncSession, query: str, *, limit: int = 6) -> list[P
     candidates = (
         select(Chunk.id)
         .join(Document, Chunk.document_id == Document.id)
+{% if is_fde %}
+        .where(visible_to(owner_id))
+{% else %}
         .where(Document.owner_id == owner_id)
+{% endif %}
         .limit(CANDIDATES)
     )
-    # Keep scanning the index until enough of this owner's passages are found.
+    # Keep scanning the index until enough passages that this user may see are found.
     await session.execute(text("SET LOCAL hnsw.iterative_scan = strict_order"))
 {% else %}
     candidates = select(Chunk.id).limit(CANDIDATES)
@@ -75,7 +86,11 @@ async def search(session: AsyncSession, query: str, *, limit: int = 6) -> list[P
 
     best = fuse([by_meaning.all(), by_keyword.all()])[:limit]
     rows = await session.execute(
+{% if is_fde %}
+        select(Chunk.id, Document.id, Document.title, Chunk.text, Document.url)
+{% else %}
         select(Chunk.id, Document.id, Document.title, Chunk.text)
+{% endif %}
         .join(Document, Chunk.document_id == Document.id)
         .where(Chunk.id.in_(best))
     )

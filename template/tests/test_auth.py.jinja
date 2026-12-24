@@ -51,7 +51,7 @@ def test_bad_tokens_are_rejected(client: TestClient, settings: Settings) -> None
         "expired": create_access_token(user_id, expired),
         "unknown user": create_access_token(uuid4(), settings),
         "wrong key": jwt.encode({"sub": user_id, "exp": 9999999999}, "x" * 32),
-        "unsigned": jwt.encode({"sub": user_id, "exp": 9999999999}, None, algorithm="none"),
+        "unsigned": jwt.encode({"sub": user_id, "exp": 9999999999}, "", algorithm="none"),
     }
     accepted = [
         name

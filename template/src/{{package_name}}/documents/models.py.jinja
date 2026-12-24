@@ -2,7 +2,20 @@ from datetime import UTC, datetime
 from uuid import UUID, uuid7
 
 from pgvector.sqlalchemy import Vector
+{% if is_fde %}
+from sqlalchemy import (
+    ColumnElement,
+    Computed,
+    ForeignKey,
+    Index,
+    String,
+    Text,
+    UniqueConstraint,
+    or_,
+)
+{% else %}
 from sqlalchemy import Computed, ForeignKey, Index, String, Text, UniqueConstraint
+{% endif %}
 from sqlalchemy.dialects.postgresql import TSVECTOR
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -12,19 +25,37 @@ from ..embeddings import DIMENSIONS
 
 class Document(Base):
     __tablename__ = "documents"
-{% if auth == 'jwt' %}
+{% if is_fde %}
+    __table_args__ = (
+        UniqueConstraint("owner_id", "content_hash"),
+        UniqueConstraint("source", "external_id"),
+    )
+{% elif auth == 'jwt' %}
     __table_args__ = (UniqueConstraint("owner_id", "content_hash"),)
 {% else %}
     __table_args__ = (UniqueConstraint("content_hash"),)
 {% endif %}
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid7)
-{% if auth == 'jwt' %}
+{% if is_fde %}
+    # Uploads have an owner. Synced documents have a source instead, and are shared with everyone.
+    owner_id: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    source: Mapped[str | None] = mapped_column(String(50))
+    external_id: Mapped[str | None] = mapped_column(String(500))
+    url: Mapped[str | None] = mapped_column(Text)
+{% elif auth == 'jwt' %}
     owner_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
 {% endif %}
     title: Mapped[str] = mapped_column(String(200))
     content_hash: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(default=lambda: datetime.now(UTC))
+{% if is_fde %}
+
+
+def visible_to(user_id: UUID) -> ColumnElement[bool]:
+    """Every query that shows documents to a user must use this."""
+    return or_(Document.owner_id == user_id, Document.owner_id.is_(None))
+{% endif %}
 
 
 class Chunk(Base):

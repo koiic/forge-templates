@@ -10,7 +10,17 @@ from fastapi.security import OAuth2PasswordRequestForm
 from ..db import SessionDep
 from . import service
 {% if is_fullstack %}
-from .dependencies import SESSION_COOKIE, CurrentUser, SettingsDep
+{% if is_fde %}
+from .dependencies import (
+    PASSWORDS,
+    SESSION_COOKIE,
+    CurrentUser,
+    SettingsDep,
+    start_browser_session,
+)
+{% else %}
+from .dependencies import SESSION_COOKIE, CurrentUser, SettingsDep, start_browser_session
+{% endif %}
 {% else %}
 from .dependencies import CurrentUser, SettingsDep
 {% endif %}
@@ -21,15 +31,16 @@ from .schemas import Credentials, Token, UserIn, UserOut
 from .schemas import Token, UserIn, UserOut
 {% endif %}
 
+{% set pw = ", dependencies=PASSWORDS" if is_fde else "" %}
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
-@router.post("/register", response_model=UserOut, status_code=201)
+@router.post("/register", response_model=UserOut, status_code=201{{ pw }})
 async def register(session: SessionDep, data: UserIn) -> User:
     return await service.register(session, data)
 
 
-@router.post("/token")
+@router.post("/token"{{ pw }})
 async def sign_in(
     session: SessionDep,
     settings: SettingsDep,
@@ -43,22 +54,14 @@ async def sign_in(
 {% if is_fullstack %}
 
 
-@router.post("/session", response_model=UserOut)
+@router.post("/session", response_model=UserOut{{ pw }})
 async def start_session(
     session: SessionDep, settings: SettingsDep, data: Credentials, response: Response
 ) -> User:
-    """Sign a browser in, with a cookie that scripts cannot read."""
     user = await service.authenticate(session, data.email, data.password.get_secret_value())
     if user is None:
         raise HTTPException(401, "Incorrect email or password")
-    response.set_cookie(
-        SESSION_COOKIE,
-        service.create_access_token(user.id, settings),
-        max_age=settings.access_token_minutes * 60,
-        httponly=True,
-        secure=settings.environment != "local",
-        samesite="strict",
-    )
+    start_browser_session(response, user, settings)
     return user
 
 

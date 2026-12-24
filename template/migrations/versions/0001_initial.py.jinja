@@ -24,16 +24,27 @@ def upgrade() -> None:
         sa.Column("id", sa.Uuid(), nullable=False),
         sa.Column("email", sa.String(254), nullable=False),
         sa.Column("password_hash", sa.String(255), nullable=False),
+{% if is_fde %}
+        sa.Column("sso_subject", sa.String(500), nullable=True),
+{% endif %}
         sa.Column("created_at", {{ ts }}, nullable=False),
         sa.PrimaryKeyConstraint("id", name="pk_users"),
         sa.UniqueConstraint("email", name="uq_users_email"),
+{% if is_fde %}
+        sa.UniqueConstraint("sso_subject", name="uq_users_sso_subject"),
+{% endif %}
     )
 {% endif %}
 {% if is_rag %}
     op.create_table(
         "documents",
         sa.Column("id", sa.Uuid(), nullable=False),
-{% if auth == 'jwt' %}
+{% if is_fde %}
+        sa.Column("owner_id", sa.Uuid(), nullable=True),
+        sa.Column("source", sa.String(50), nullable=True),
+        sa.Column("external_id", sa.String(500), nullable=True),
+        sa.Column("url", sa.Text(), nullable=True),
+{% elif auth == 'jwt' %}
         sa.Column("owner_id", sa.Uuid(), nullable=False),
 {% endif %}
         sa.Column("title", sa.String(200), nullable=False),
@@ -42,6 +53,9 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint("id", name="pk_documents"),
 {% if auth == 'jwt' %}
         sa.UniqueConstraint("owner_id", "content_hash", name="uq_documents_owner_id"),
+{% if is_fde %}
+        sa.UniqueConstraint("source", "external_id", name="uq_documents_source"),
+{% endif %}
         sa.ForeignKeyConstraint(
             ["owner_id"], ["users.id"], name="fk_documents_owner_id_users", ondelete="CASCADE"
         ),
@@ -78,6 +92,37 @@ def upgrade() -> None:
         postgresql_using="hnsw",
         postgresql_ops={"embedding": "vector_cosine_ops"},
     )
+{% if is_fde %}
+    op.create_table(
+        "api_keys",
+        sa.Column("id", sa.Uuid(), nullable=False),
+        sa.Column("owner_id", sa.Uuid(), nullable=False),
+        sa.Column("name", sa.String(100), nullable=False),
+        sa.Column("key_hash", sa.String(64), nullable=False),
+        sa.Column("created_at", {{ ts }}, nullable=False),
+        sa.Column("expires_at", {{ ts }}, nullable=False),
+        sa.PrimaryKeyConstraint("id", name="pk_api_keys"),
+        sa.UniqueConstraint("key_hash", name="uq_api_keys_key_hash"),
+        sa.ForeignKeyConstraint(
+            ["owner_id"], ["users.id"], name="fk_api_keys_owner_id_users", ondelete="CASCADE"
+        ),
+    )
+    op.create_index("ix_api_keys_owner_id", "api_keys", ["owner_id"])
+    op.create_table(
+        "feedback",
+        sa.Column("id", sa.Uuid(), nullable=False),
+        sa.Column("owner_id", sa.Uuid(), nullable=False),
+        sa.Column("question", sa.Text(), nullable=False),
+        sa.Column("answer", sa.Text(), nullable=False),
+        sa.Column("helpful", sa.Boolean(), nullable=False),
+        sa.Column("created_at", {{ ts }}, nullable=False),
+        sa.PrimaryKeyConstraint("id", name="pk_feedback"),
+        sa.ForeignKeyConstraint(
+            ["owner_id"], ["users.id"], name="fk_feedback_owner_id_users", ondelete="CASCADE"
+        ),
+    )
+    op.create_index("ix_feedback_owner_id", "feedback", ["owner_id"])
+{% endif %}
 {% else %}
     op.create_table(
         "notes",
@@ -103,6 +148,10 @@ def upgrade() -> None:
 
 def downgrade() -> None:
 {% if is_rag %}
+{% if is_fde %}
+    op.drop_table("feedback")
+    op.drop_table("api_keys")
+{% endif %}
     op.drop_table("chunks")
     op.drop_table("documents")
 {% else %}

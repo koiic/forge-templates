@@ -43,6 +43,9 @@ x-app: &app
   environment:
 {% if db == 'postgres' %}
     DATABASE_URL: postgresql+psycopg://app:app@db:5432/app
+{% if is_fde %}
+    DEMO_MODE: ${DEMO_MODE:-false}
+{% endif %}
 {% else %}
     DATABASE_URL: sqlite+aiosqlite:////data/app.db
   volumes:
@@ -102,6 +105,21 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+{% if is_fde %}
+
+  # Runs once and stops. In production, start the same command on a schedule.
+  sync:
+    <<: *app
+    profiles: [sync]
+    command: ["python", "-m", "{{ package_name }}.connectors"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://app:app@db:5432/app
+      SOURCE_DIR: /source
+    volumes:
+      - ./evals/corpus:/source:ro # Example documents.
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+{% endif %}
 
 volumes:
   data:

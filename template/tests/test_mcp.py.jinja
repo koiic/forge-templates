@@ -1,0 +1,87 @@
+import asyncio
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import update
+
+from {{ package_name }}.db import create_engine
+from {{ package_name }}.keys.models import ApiKey
+from {{ package_name }}.settings import Settings
+
+
+def call(client: TestClient, key: str, method: str, params: dict[str, Any] | None = None) -> Any:
+    return client.post(
+        "https://app.example.com/mcp",
+        json={"jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}},
+        headers={
+            "Authorization": f"Bearer {key}",
+            "Accept": "application/json, text/event-stream",
+        },
+    )
+
+
+def search(client: TestClient, key: str) -> str:
+    params = {"name": "search_documents", "arguments": {"query": "bike"}}
+    response = call(client, key, "tools/call", params)
+    assert response.status_code == 200
+    assert response.json()["result"]["isError"] is False
+    return response.text
+
+
+def new_key(client: TestClient, headers: dict[str, str]) -> dict[str, str]:
+    response = client.post("/keys", json={"name": "Laptop"}, headers=headers)
+    assert response.status_code == 201
+    return response.json()
+
+
+def test_a_key_searches_only_what_its_owner_sees(
+    client: TestClient, alice: dict[str, str], bob: dict[str, str]
+) -> None:
+    client.post("/documents", files={"file": ("a.md", b"Green bike.")}, headers=alice)
+    assert "Green bike." in search(client, new_key(client, alice)["key"])
+    assert "Green bike." not in search(client, new_key(client, bob)["key"])
+
+
+def test_the_only_tool_reads(client: TestClient, alice: dict[str, str]) -> None:
+    tools = call(client, new_key(client, alice)["key"], "tools/list").json()["result"]["tools"]
+    assert [tool["name"] for tool in tools] == ["search_documents"]
+
+
+def test_keys_are_shown_once_and_can_be_deleted(
+    client: TestClient, alice: dict[str, str], bob: dict[str, str]
+) -> None:
+    key = new_key(client, alice)
+    [listed] = client.get("/keys", headers=alice).json()
+    assert "key" not in listed
+    assert client.get("/keys", headers=bob).json() == []
+    assert client.delete(f"/keys/{key['id']}", headers=bob).status_code == 404
+    assert client.delete(f"/keys/{key['id']}", headers=alice).status_code == 204
+    assert call(client, key["key"], "tools/list").status_code == 401
+
+
+def test_other_credentials_do_not_work(
+    client: TestClient, alice: dict[str, str], settings: Settings
+) -> None:
+    key = new_key(client, alice)["key"]
+    # A key is not a session, and a session is not a key.
+    assert client.get("/auth/me", headers={"Authorization": f"Bearer {key}"}).status_code == 401
+    token = alice["Authorization"].removeprefix("Bearer ")
+    assert call(client, token, "tools/list").status_code == 401
+    assert call(client, "", "tools/list").status_code == 401
+
+    async def expire() -> None:
+        engine = create_engine(settings.database_url)
+        async with engine.begin() as connection:
+            past = datetime.now(UTC) - timedelta(seconds=1)
+            await connection.execute(update(ApiKey).values(expires_at=past))
+        await engine.dispose()
+
+    asyncio.run(expire())
+    assert call(client, key, "tools/list").status_code == 401
+
+
+@pytest.mark.parametrize("path", ["/keys"])
+def test_keys_need_a_signed_in_user(client: TestClient, path: str) -> None:
+    assert client.get(path).status_code == 401

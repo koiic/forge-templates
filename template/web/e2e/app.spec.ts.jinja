@@ -1,3 +1,64 @@
+{% if is_fde %}
+import { expect, test } from "@playwright/test";
+
+test("add a document, ask about it and connect an assistant", async ({ page, request }) => {
+  const problems: string[] = [];
+  page.on("console", (message) => {
+    // Includes scripts and styles that the content security policy blocked.
+    if (message.type() === "error" && !message.text().includes("401")) {
+      problems.push(message.text());
+    }
+  });
+  page.on("pageerror", (error) => problems.push(error.message));
+  page.on("dialog", (dialog) => dialog.accept());
+
+  await page.goto("/");
+  const email = `${crypto.randomUUID()}@example.com`;
+  await page.getByRole("button", { name: "I need an account" }).click();
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill("correct horse battery");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page.getByText(email)).toBeVisible();
+
+  await page.getByRole("link", { name: "Documents", exact: true }).click();
+  await page.getByLabel("Add a private document").setInputFiles({
+    name: "office.md",
+    mimeType: "text/markdown",
+    buffer: Buffer.from("The office plant is called Gerald."),
+  });
+  await page.getByRole("button", { name: "Add document" }).click();
+  await expect(page.getByRole("button", { name: "Delete office.md" })).toBeVisible();
+
+  // The test stack runs in demo mode, so this needs no API key.
+  await page.getByRole("link", { name: "Ask", exact: true }).click();
+  await page.getByLabel("Question").fill("What is the plant called?");
+  await page.getByRole("button", { name: "Ask" }).click();
+  await expect(page.getByText("The closest passage says:")).toContainText("Gerald. [1]");
+  await expect(page.getByText("[1] office.md")).toBeVisible();
+  await page.getByRole("button", { name: "Yes" }).click();
+  await expect(page.getByText("Thank you.")).toBeVisible();
+
+  await page.getByRole("link", { name: "Connect" }).click();
+  await page.getByLabel("Name of the new key").fill("Test");
+  await page.getByRole("button", { name: "Create key" }).click();
+  const key = await page.getByText(/^key_/).textContent();
+  const result = await request.post("/mcp", {
+    headers: { Authorization: `Bearer ${key}`, Accept: "application/json, text/event-stream" },
+    data: {
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: { name: "search_documents", arguments: { query: "plant" } },
+    },
+  });
+  expect(await result.text()).toContain("Gerald");
+
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  expect(problems).toEqual([]);
+});
+{% else %}
 import { expect, test } from "@playwright/test";
 
 test("write, edit and delete a note", async ({ page }) => {
@@ -46,3 +107,4 @@ test("write, edit and delete a note", async ({ page }) => {
 {% endif %}
   expect(problems).toEqual([]);
 });
+{% endif %}

@@ -49,3 +49,8 @@ def test_long_paragraphs_are_cut_at_spaces_without_losing_text() -> None:
     assert max(map(len, chunks)) <= 50
     assert " ".join(chunks) == text
     assert split_text("x" * 25, limit=10) == ["x" * 10, "x" * 10, "x" * 5]
+
+
+def test_a_title_stays_with_the_first_section() -> None:
+    text = "# Codes\n\n## E1\n\nFlat battery.\n\n## E2\n\nLoose cable."
+    assert split_text(text) == ["# Codes\n\n## E1\n\nFlat battery.", "## E2\n\nLoose cable."]

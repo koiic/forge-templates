@@ -1,0 +1,40 @@
+# Handover
+
+For the people who run {{ project_name }} after the project ends. Go through it together, on their system.
+
+## Every week
+
+- Read the questions with unhelpful answers: `make feedback`. Turn the good ones into eval cases.
+- Check that every sync succeeded.
+
+## Common tasks
+
+| Task | How |
+|---|---|
+| Sync the sources now | `python -m {{ package_name }}.connectors`, in the same container image |
+| Add a source | Add a connector in `src/{{ package_name }}/connectors/` |
+| Change how it answers | `INSTRUCTIONS` in `assistant/agent.py`. Run the evals before and after |
+| Remove a person | Remove them at the identity provider, and delete them from `users` |
+| Change `SECRET_KEY` | Set it and restart. Everyone has to sign in again |
+
+## When something is wrong
+
+| What people see | Check first |
+|---|---|
+| "The assistant could not answer" | Anthropic's status page, and the credit of the API key |
+| "The assistant is not set up" | `ANTHROPIC_API_KEY` |
+| An answer is out of date | The last sync, then the original document |
+| "Sign-in failed" | The client secret at the identity provider. They expire |
+| "Another account uses this email" | Two people, or one person with a new identity. An administrator decides |
+
+A sync that finds no documents at all stops without deleting anything. If the source really is empty,
+delete its rows from `documents` by hand.
+
+## Before we leave
+
+- [ ] They deployed a change themselves
+- [ ] They restored a backup of the database
+- [ ] API keys, secrets and accounts belong to them, and ours are removed
+- [ ] They ran the evals, and know what a good result is
+- [ ] Alerts reach them: the app is down, a sync failed, spending is high
+- [ ] The agreed measures from [discovery.md](discovery.md) are filled in

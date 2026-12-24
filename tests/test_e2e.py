@@ -43,7 +43,7 @@ def test_generated_project_passes_its_own_ci(variant: str, tmp_path: Path) -> No
             assert run("docker", "run", "--rm", image, "--version", cwd=project).strip() == "0.1.0"
         if project_type == "devops":
             run("make", "check-deploy", "check-infra", "test-cluster", cwd=project)
-        if project_type == "fullstack":
+        if project_type in {"fullstack", "fde"}:
             run("make", "e2e", f"E2E_PORT={free_port()}", cwd=project)
     finally:
         subprocess.run(["docker", "rmi", "--force", image], capture_output=True, check=False)

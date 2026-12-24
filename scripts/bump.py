@@ -118,6 +118,7 @@ def bump_uv_image(text: str) -> str:
 IMAGES = {
     "alpine/helm": "helm/helm",
     "aquasec/trivy": "aquasecurity/trivy",
+    "ghcr.io/navikt/mock-oauth2-server": "navikt/mock-oauth2-server",
     "ghcr.io/yannh/kubeconform": "yannh/kubeconform",
     "jaegertracing/jaeger": "jaegertracing/jaeger",
     "prom/prometheus": "prometheus/prometheus",
@@ -150,7 +151,12 @@ def main() -> None:
         TEMPLATE / "Dockerfile.jinja": [bump_uv_image],
         **{
             TEMPLATE / name: [bump_images]
-            for name in ("Makefile.jinja", "compose.yaml.jinja", "deploy/test-cluster.sh.jinja")
+            for name in (
+                "Makefile.jinja",
+                "compose.yaml.jinja",
+                "deploy/test-cluster.sh.jinja",
+                "tests/test_sso.py.jinja",
+            )
         },
         TEMPLATE / "web/package.json.jinja": [bump_npm],
         **{

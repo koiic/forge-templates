@@ -1,0 +1,31 @@
+import asyncio
+
+import pytest
+import yaml
+from fastapi.testclient import TestClient
+
+from {{ package_name }}.feedback.__main__ import main
+from {{ package_name }}.settings import Settings
+
+
+def test_unhelpful_answers_become_eval_cases(
+    client: TestClient,
+    alice: dict[str, str],
+    settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    question = 'What does "E7" mean: a fault?'
+    for helpful in (True, False):
+        body = {"question": question, "answer": "No\nidea.", "helpful": helpful}
+        assert client.post("/feedback", json=body, headers=alice).status_code == 201
+    monkeypatch.setenv("DATABASE_URL", settings.database_url)
+    monkeypatch.setenv("SECRET_KEY", "test" * 8)
+    capsys.readouterr()
+    asyncio.run(main())
+    assert yaml.safe_load(capsys.readouterr().out) == [{"question": question}]
+
+
+def test_feedback_needs_a_signed_in_user(client: TestClient) -> None:
+    body = {"question": "Hi", "answer": "Hi", "helpful": True}
+    assert client.post("/feedback", json=body).status_code == 401

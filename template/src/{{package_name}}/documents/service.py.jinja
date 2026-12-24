@@ -11,10 +11,25 @@ from starlette.concurrency import run_in_threadpool
 
 from ..embeddings import embed_passages
 from ..errors import ConflictError, NotFoundError
+{% if is_fde %}
+from .models import Chunk, Document, visible_to
+{% else %}
 from .models import Chunk, Document
+{% endif %}
 from .text import extract_text, split_text
 
 {% set owner = 'owner_id: UUID, ' if auth == 'jwt' else '' %}
+
+async def make_chunks(title: str, text: str) -> list[Chunk]:
+    """Split a text into passages that can be searched. The caller sets their document."""
+    chunks = split_text(text)
+    # The title gives each passage context, such as which product it is about.
+    embeddings = await embed_passages([f"{title}\n\n{chunk}" for chunk in chunks])
+    return [
+        Chunk(text=chunk, embedding=embedding)
+        for chunk, embedding in zip(chunks, embeddings, strict=True)
+    ]
+
 
 {% if auth == 'jwt' %}
 async def add_document(
@@ -25,9 +40,7 @@ async def add_document(session: AsyncSession, filename: str, data: bytes) -> Doc
 {% endif %}
     text = await run_in_threadpool(extract_text, filename, data)
     title = filename.replace("\x00", "")[-200:]
-    chunks = split_text(text)
-    # The title gives each passage context, such as which product it is about.
-    embeddings = await embed_passages([f"{title}\n\n{chunk}" for chunk in chunks])
+    chunks = await make_chunks(title, text)
 
     document = Document(
 {% if auth == 'jwt' %}
@@ -41,10 +54,9 @@ async def add_document(session: AsyncSession, filename: str, data: bytes) -> Doc
         await session.flush()
     except IntegrityError as error:
         raise ConflictError("This document was already added") from error
-    session.add_all(
-        Chunk(document_id=document.id, text=chunk, embedding=embedding)
-        for chunk, embedding in zip(chunks, embeddings, strict=True)
-    )
+    for chunk in chunks:
+        chunk.document_id = document.id
+    session.add_all(chunks)
     await session.commit()
     return document
 
@@ -53,7 +65,11 @@ async def add_document(session: AsyncSession, filename: str, data: bytes) -> Doc
 async def list_documents(
     session: AsyncSession, owner_id: UUID, *, limit: int, offset: int
 ) -> Sequence[Document]:
+{% if is_fde %}
+    query = select(Document).where(visible_to(owner_id)).order_by(Document.id.desc())
+{% else %}
     query = select(Document).where(Document.owner_id == owner_id).order_by(Document.id.desc())
+{% endif %}
 {% else %}
 async def list_documents(session: AsyncSession, *, limit: int, offset: int) -> Sequence[Document]:
     query = select(Document).order_by(Document.id.desc())

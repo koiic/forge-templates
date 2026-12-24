@@ -52,8 +52,35 @@ Then open http://127.0.0.1:8000/docs. To run the whole stack in Docker instead, 
 
 To get answers, the app needs access to Claude: put `ANTHROPIC_API_KEY` in `.env`, or run
 `ant auth login` ([ant CLI](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart)).
+{% if is_fde %}
+The Docker stack needs the key. Everything else works without either, and so does the demo.
+
+## Demo
+
+```bash
+make demo
+```
+
+This runs the app in Docker with example documents, and needs no API key: it quotes documents instead of
+calling Claude, and says so on every page. `make up` goes back to normal.
+
+## For a customer
+
+1. [docs/customer/discovery.md](docs/customer/discovery.md): what to ask before you build
+2. [docs/customer/security.md](docs/customer/security.md): answers for their security review
+3. [docs/customer/handover.md](docs/customer/handover.md): what they need to run it without you
+
+- **Documents:** `make sync` copies the sources in `.env`: a folder, and an example of a web API. Synced
+  documents are visible to **everyone who can sign in**.
+- **Sign-in:** set the `OIDC_` settings in `.env` for single sign-on with Entra ID, Okta, Google and
+  others. This turns password sign-in off.
+- **Assistants:** the Connect page makes keys for the MCP server at `/mcp`. In Claude Code:
+  `claude mcp add --transport http {{ project_name }} http://127.0.0.1:8000/mcp --header "Authorization: Bearer KEY"`
+- **Feedback:** `make feedback` prints questions with unhelpful answers as new eval cases.
+{% else %}
 The Docker stack needs the key. Everything else works without either. Then add a document with
 `POST /documents`, and ask about it with `POST /ask`.
+{% endif %}
 
 ## Measure quality
 
@@ -106,6 +133,15 @@ Run `make` to see every command, and `make check` before you push.
 | `src/{{ package_name }}/documents/` | Uploads, splitting into passages, and search |
 | `src/{{ package_name }}/assistant/` | The agent: instructions, tools and citation checks |
 | `evals/` | Example documents and questions, to measure quality |
+{% if is_fde %}
+| `src/{{ package_name }}/connectors/` | Sources to sync: a folder, and an example of a web API |
+| `src/{{ package_name }}/mcp_server.py` | Lets other assistants search the documents |
+| `src/{{ package_name }}/keys/`, `feedback/` | Keys for assistants, and ratings of answers |
+| `web/src/` | The web app. `api/schema.d.ts` is generated |
+| `web/src/config.ts`, `web/src/index.css` | Name and colours |
+| `web/e2e/` | Browser tests |
+| `docs/customer/` | Discovery, security and handover |
+{% endif %}
 {% else %}
 | `src/{{ package_name }}/notes/` | Example feature: copy its shape for new ones |
 {% if is_fullstack %}
@@ -137,6 +173,10 @@ Run `make` to see every command, and `make check` before you push.
 - Set `DATABASE_URL`, and run `alembic upgrade head` as a separate step before starting the app.
 {% if is_rag %}
 - Set `ANTHROPIC_API_KEY`, and a spending limit for it in the Claude Console.
+{% endif %}
+{% if is_fde %}
+- Set `PUBLIC_URL` and the `OIDC_` settings, and leave `DEMO_MODE` off.
+- Run `python -m {{ package_name }}.connectors` on a schedule, and add an alert for when it fails.
 {% endif %}
 - Put it behind a proxy that handles TLS and rate limiting. Neither is included here.
 {% if auth == 'jwt' %}

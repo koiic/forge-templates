@@ -77,6 +77,20 @@ class Settings(BaseSettings):
     otel_exporter_otlp_endpoint: str | None = None  # Tracing is off when this is not set.
     trace_content: bool = False
 {% endif %}
+{% if is_fde %}
+    demo_mode: bool = False  # Quotes documents instead of calling Claude.
+    public_url: str = "http://127.0.0.1:8000"  # Where people open the app.
+
+    # Single sign-on. Turns password sign-in off.
+    oidc_issuer: str | None = None
+    oidc_client_id: str | None = None
+    oidc_client_secret: SecretStr | None = None
+
+    # Sources to sync. See connectors/.
+    source_dir: Path | None = None
+    helpdesk_url: str | None = None
+    helpdesk_token: SecretStr | None = None
+{% endif %}
 {% if auth == 'jwt' %}
     secret_key: SecretStr = Field(min_length=32)
 {% if is_fullstack %}
@@ -91,5 +105,19 @@ class Settings(BaseSettings):
         if self.environment != "local" and self.secret_key.get_secret_value() == EXAMPLE_SECRET_KEY:
             raise ValueError("Set SECRET_KEY to a private value: openssl rand -hex 32")
         return self
+{% if is_fde %}
+
+    @model_validator(mode="after")
+    def require_complete_groups(self) -> Self:
+        """Half-configured sign-in must stop the app, not quietly leave password sign-in on."""
+        for group in (
+            ("oidc_issuer", "oidc_client_id", "oidc_client_secret"),
+            ("helpdesk_url", "helpdesk_token"),
+        ):
+            missing = [name.upper() for name in group if not getattr(self, name)]
+            if 0 < len(missing) < len(group):
+                raise ValueError(f"Also set {', '.join(missing)}")
+        return self
+{% endif %}
 {% endif %}
 {% endif %}

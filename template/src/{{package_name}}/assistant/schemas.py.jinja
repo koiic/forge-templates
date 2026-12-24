@@ -18,6 +18,9 @@ class Source(BaseModel):
     document_id: UUID
     title: str
     text: str
+{% if is_fde %}
+    url: str | None
+{% endif %}
 
 
 class Answer(BaseModel):

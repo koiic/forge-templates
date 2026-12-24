@@ -40,11 +40,15 @@ Last reviewed: 2026-12-24
 | Metrics and alerts | Prometheus | OpenTelemetry metrics, Datadog | One pipeline for traces and metrics is simpler |
 | Security scan | Trivy | Grype, Checkov | It misses problems that another scanner finds |
 | Test cluster | k3s in Docker | kind, k3d | It no longer runs without installing anything |
+| Single sign-on | Authlib, OpenID Connect | WorkOS, Auth0, Keycloak | Customers need SAML or automatic removal of users |
+| Assistant access | MCP Python SDK | FastMCP | We need OAuth or features that the SDK lacks |
+| Connectors | Own code, httpx2 | dlt, Airbyte | A customer has more than a few sources |
 | Git hooks | prek | pre-commit | It breaks on a hook that pre-commit runs |
 | Templates | Copier | Cookiecutter with Cruft | `copier update` stops being reliable |
 
 ## Changes
 
+- 2026-12-24: added the customer project tools.
 - 2026-12-24: added the deployment tools.
 - 2026-12-24: added the data tools. dbt 2 is the default for new installs, but its DuckDB driver cannot
   open DuckDB 2 files, and it downloads drivers when it runs. Staying on 1.12, which is supported.

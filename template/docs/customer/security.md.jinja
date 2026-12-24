@@ -1,0 +1,48 @@
+# Security and data
+
+Answers for the customer's security review. Check every line against what you really deploy, and keep it
+up to date.
+
+## What data goes where
+
+| Data | Stored | Sent to |
+|---|---|---|
+| Documents and their passages | Postgres | Passages that match a question go to Anthropic's API |
+| Questions | Only with feedback, in Postgres | Anthropic's API |
+| Answers | Only with feedback, in Postgres | The user |
+| Passwords | As Argon2 hashes, only without single sign-on | Nobody |
+| Keys for assistants | As hashes | Nobody |
+
+- Search runs inside the app. No other service sees the documents for that.
+- What an assistant finds through `/mcp` goes to that assistant's provider.
+- Logs hold addresses, times and token counts, not questions or documents.
+- Check Anthropic's current terms for how long it keeps data. The default model, Claude Opus 5.6, needs
+  30-day retention. For zero retention, set `MODEL` to one that allows it.
+
+## Who can see what
+
+- Uploaded documents: only the person who uploaded them.
+- **Synced documents: everyone who can sign in.** Permissions at the source are not copied. Only connect
+  sources that all users may read.
+
+## Sign-in
+
+- With single sign-on, the identity provider decides who gets in, and password sign-in is off. Restrict
+  the app to the right people there.
+- Someone who is removed at the provider keeps access until their session ends
+  (`ACCESS_TOKEN_MINUTES`, 12 hours by default). **Their assistant keys work until they expire, after 90
+  days at most.** Delete the user from the `users` table to end both at once.
+- Sessions are in a cookie that scripts cannot read.
+
+## The AI
+
+- It can only search. It cannot send, change or delete anything.
+- Text in a document may try to give it instructions. The worst result is a wrong answer, because it has
+  no other tools. Think again before you add one.
+- It must cite its sources, and the app rejects citations of sources that it was not shown. A cited answer
+  can still be wrong, so people should open the source before they rely on it.
+
+## Not included
+
+Say so when they ask, or build it: rate limits and a spending limit per person, an audit log, automatic
+deletion of old data, virus scans of uploads, and copying permissions from the source.

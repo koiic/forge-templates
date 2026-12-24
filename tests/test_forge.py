@@ -104,6 +104,14 @@ def test_devops_adds_deployment_to_the_api(tmp_path: Path) -> None:
     assert (tmp_path / "a/my-app/deploy/test-cluster.sh").stat().st_mode & 0o100
 
 
+def test_fde_combines_rag_and_fullstack(tmp_path: Path) -> None:
+    fde = files(forge_new(["fde"], tmp_path / "a"))
+    assert {"evals/cases.yaml", "web/src/auth/AuthPage.tsx", "docs/customer/security.md"} <= fde
+    assert not {path for path in fde if "notes" in path}
+    rag = files(forge_new(["rag"], tmp_path / "b"))
+    assert rag < fde
+
+
 def test_awkward_description(tmp_path: Path) -> None:
     description = r"""It's "quoted" \ café 🎉"""
     project = forge_new(["cli"], tmp_path, "my-app", "--description", description)

@@ -1,6 +1,10 @@
 from typing import Annotated
 
+{% if is_fullstack %}
+from fastapi import Depends, HTTPException, Request, Response
+{% else %}
 from fastapi import Depends, HTTPException, Request
+{% endif %}
 {% if is_fullstack %}
 from fastapi.security import APIKeyCookie, OAuth2PasswordBearer
 {% else %}
@@ -10,7 +14,11 @@ from fastapi.security import OAuth2PasswordBearer
 from ..db import SessionDep
 from ..settings import Settings
 from .models import User
+{% if is_fullstack %}
+from .service import create_access_token, read_access_token
+{% else %}
 from .service import read_access_token
+{% endif %}
 
 
 def get_settings(request: Request) -> Settings:
@@ -51,3 +59,27 @@ async def get_current_user(session: SessionDep, settings: SettingsDep, token: To
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
+{% if is_fullstack %}
+
+
+def start_browser_session(response: Response, user: User, settings: Settings) -> None:
+    """Sign a browser in, with a cookie that scripts cannot read."""
+    response.set_cookie(
+        SESSION_COOKIE,
+        create_access_token(user.id, settings),
+        max_age=settings.access_token_minutes * 60,
+        httponly=True,
+        secure=settings.environment != "local",
+        samesite="strict",
+    )
+{% endif %}
+{% if is_fde %}
+
+
+def require_passwords(settings: SettingsDep) -> None:
+    if settings.oidc_issuer:
+        raise HTTPException(403, "Sign in with your company account")
+
+
+PASSWORDS = [Depends(require_passwords)]
+{% endif %}

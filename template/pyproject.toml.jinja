@@ -16,9 +16,17 @@ dependencies = [
 {% if is_rag %}
     "anthropic>=2.25.0",
 {% endif %}
+{% if is_fde %}
+    "authlib>=1.10.0",
+{% endif %}
     "fastapi>=0.168.4",
 {% if is_rag %}
     "fastembed>=0.10.0",
+{% if is_fde %}
+    "httpx2>=2.18.2",
+    "itsdangerous>=2.2.0",
+    "mcp>=2.4.1",
+{% endif %}
     "opentelemetry-exporter-otlp-proto-http>=1.46.2",
     "opentelemetry-instrumentation-fastapi>=0.67b2",
     "opentelemetry-sdk>=1.46.2",
@@ -73,7 +81,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-{% if is_api %}
+{% if is_api and not is_fde %}
     "httpx2>=2.18.2",
 {% endif %}
     "prek>=0.6.2",

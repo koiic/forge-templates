@@ -27,6 +27,79 @@ function open(path: string, replies: Record<string, Reply | (() => Reply)>) {
   );
 }
 
+{% if is_fde %}
+const USER = { id: "1", email: "alice@example.com", created_at: "2026-01-01T00:00:00Z" };
+const CONFIG = { "GET /api/config": { status: 200, body: { demo_mode: false, sso: false } } };
+const SIGNED_IN = { ...CONFIG, "GET /api/auth/me": { status: 200, body: USER } };
+const EXPIRED = { status: 401, body: { detail: "Not authenticated" } };
+const SOURCE = { number: 1, document_id: "1", title: "bikes.md", text: "It is green.", url: null };
+const ANSWER = { answer: "Green [1].", sources: [SOURCE] };
+
+afterEach(cleanup);
+
+async function ask() {
+  await userEvent.type(await screen.findByLabelText("Question"), "Which colour?");
+  await userEvent.click(screen.getByRole("button", { name: "Ask" }));
+}
+
+test("shows an answer with its sources, and takes feedback", async () => {
+  open("/", {
+    ...SIGNED_IN,
+    "POST /api/ask": { status: 200, body: ANSWER },
+    "POST /api/feedback": { status: 201, body: { saved: true } },
+  });
+  await ask();
+  expect(await screen.findByText("Green [1].")).toBeTruthy();
+  expect(screen.getByText("[1] bikes.md")).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: "No" }));
+  expect((await screen.findByRole("status")).textContent).toContain("Thank you");
+});
+
+test("explains why there is no answer", async () => {
+  open("/", {
+    ...SIGNED_IN,
+    "POST /api/ask": { status: 503, body: { detail: "The assistant is not set up." } },
+  });
+  await ask();
+  expect((await screen.findByRole("alert")).textContent).toBe("The assistant is not set up.");
+});
+
+test("only offers to delete private documents", async () => {
+  const shared = { ...USER, title: "shared.md", source: "folder", url: null };
+  const mine = { ...USER, id: "2", title: "mine.md", source: null, url: null };
+  open("/documents", { ...SIGNED_IN, "GET /api/documents": { status: 200, body: [shared, mine] } });
+  expect(await screen.findByRole("button", { name: "Delete mine.md" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Delete shared.md" })).toBeNull();
+});
+
+test("shows a new key once", async () => {
+  const key = { id: "1", name: "Laptop", created_at: USER.created_at, expires_at: USER.created_at };
+  open("/connect", {
+    ...SIGNED_IN,
+    "GET /api/keys": { status: 200, body: [] },
+    "POST /api/keys": { status: 201, body: { ...key, key: "key_abc" } },
+  });
+  await userEvent.type(await screen.findByLabelText("Name of the new key"), "Laptop");
+  await userEvent.click(screen.getByRole("button", { name: "Create key" }));
+  expect(await screen.findByText("key_abc")).toBeTruthy();
+});
+
+test("asks for a password without single sign-on", async () => {
+  open("/", { ...CONFIG, "GET /api/auth/me": EXPIRED });
+  expect(await screen.findByLabelText("Password")).toBeTruthy();
+});
+
+test("offers only the company account with single sign-on", async () => {
+  open("/", {
+    "GET /api/config": { status: 200, body: { demo_mode: true, sso: true } },
+    "GET /api/auth/me": EXPIRED,
+  });
+  const link = await screen.findByRole("link", { name: "Sign in with your company account" });
+  expect(link.getAttribute("href")).toBe("/api/auth/sso/login");
+  expect(screen.queryByLabelText("Password")).toBeNull();
+  expect(screen.getByText(/^Demo:/)).toBeTruthy();
+});
+{% else %}
 const NOTE = { id: "1", title: "Buy milk", body: "Two litres", created_at: "2026-01-01T00:00:00Z" };
 {% if auth == 'jwt' %}
 const USER = { id: "1", email: "alice@example.com", created_at: "2026-01-01T00:00:00Z" };
@@ -80,4 +153,5 @@ test("returns to the sign-in form when the session has expired", async () => {
   open("/", { ...SIGNED_IN, "GET /api/notes": EXPIRED });
   expect(await screen.findByRole("heading", { name: "Sign in" })).toBeTruthy();
 });
+{% endif %}
 {% endif %}

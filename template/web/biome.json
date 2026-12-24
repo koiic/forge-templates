@@ -1,5 +1,7 @@
 {
-  "files": { "includes": ["**", "!dist", "!openapi.json", "!src/api/schema.d.ts"] },
+  "files": {
+    "includes": ["**", "!dist", "!test-results", "!openapi.json", "!src/api/schema.d.ts"]
+  },
   "formatter": { "indentStyle": "space", "lineWidth": 100 },
   "css": { "parser": { "tailwindDirectives": true } }
 }

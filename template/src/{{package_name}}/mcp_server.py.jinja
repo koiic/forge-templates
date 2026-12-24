@@ -1,0 +1,62 @@
+"""An MCP server at /mcp, so that assistants such as Claude can search the same documents.
+
+It only reads, and only what the owner of the key can see.
+"""
+
+from typing import Any
+from uuid import UUID
+
+from mcp.server import MCPServer
+from mcp.server.mcpserver import Context
+from mcp.server.transport_security import TransportSecuritySettings
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from starlette.requests import Request
+from starlette.responses import JSONResponse
+from starlette.types import Receive, Scope, Send
+
+from .documents.search import search
+from .keys.service import find_owner
+
+
+class McpEndpoint:
+    """Checks the key, then hands the request to the MCP library."""
+
+    def __init__(self) -> None:
+        # A server's session manager runs only once, so each app needs its own.
+        self.server = MCPServer("{{ project_name }}")
+        self.server.tool()(search_documents)
+        self.app = self.server.streamable_http_app(
+            streamable_http_path="/mcp",
+            stateless_http=True,  # Any copy of the app can answer any request.
+            json_response=True,
+            # This protects servers without sign-in from web pages. Here every request needs a key.
+            transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
+        )
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        request = Request(scope)
+        kind, _, key = request.headers.get("authorization", "").partition(" ")
+        async with request.app.state.session_factory() as session:
+            owner_id = await find_owner(session, key.strip()) if kind.lower() == "bearer" else None
+        if owner_id is None:
+            response = JSONResponse(
+                {"detail": "Send a valid key: Authorization: Bearer key_..."},
+                401,
+                {"WWW-Authenticate": "Bearer"},
+            )
+            await response(scope, receive, send)
+            return
+        request.state.owner_id = owner_id
+        request.state.session_factory = request.app.state.session_factory
+        await self.app(scope, receive, send)
+
+
+async def search_documents(query: str, context: Context[Any, Any]) -> list[dict[str, str | None]]:
+    """Search the company's documents. Returns the passages that match best, with their titles."""
+    request = context.request_context.request
+    assert isinstance(request, Request)  # noqa: S101
+    factory: async_sessionmaker[AsyncSession] = request.state.session_factory
+    owner_id: UUID = request.state.owner_id
+    async with factory() as session:
+        passages = await search(session, owner_id, query[:2_000])
+    return [{"title": p.title, "text": p.text, "url": p.url} for p in passages]

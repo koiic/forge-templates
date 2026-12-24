@@ -11,7 +11,13 @@ from prometheus_client import start_http_server
 {% if is_rag %}
 from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
 from opentelemetry.sdk.trace.export import BatchSpanProcessor
+{% if is_fde %}
+from pydantic import BaseModel
+{% endif %}
 from starlette.concurrency import run_in_threadpool
+{% if is_fde %}
+from starlette.routing import Route
+{% endif %}
 {% endif %}
 
 from . import errors, health
@@ -21,13 +27,23 @@ from .assistant.router import router as assistant_router
 {% endif %}
 {% if auth == 'jwt' %}
 from .auth.router import router as auth_router
+{% if is_fde %}
+from .auth.sso import install_sso
+{% endif %}
 {% endif %}
 from .db import create_engine, create_session_factory
 {% if is_rag %}
 from .documents.router import router as documents_router
 from .embeddings import load_model
 {% endif %}
+{% if is_fde %}
+from .feedback.router import router as feedback_router
+from .keys.router import router as keys_router
+{% endif %}
 from .log import configure_logging
+{% if is_fde %}
+from .mcp_server import McpEndpoint
+{% endif %}
 {% if is_devops %}
 from .metrics import MetricsMiddleware
 {% endif %}
@@ -42,12 +58,25 @@ from .tracing import configure_tracing
 {% if is_fullstack %}
 from .web import serve_web
 {% endif %}
+{% if is_fde %}
+
+
+class PublicConfig(BaseModel):
+    """What the web app needs to know before anyone signs in."""
+
+    demo_mode: bool
+    sso: bool
+{% endif %}
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
     configure_logging(settings.log_level)
 
+{% if is_fde %}
+    mcp = McpEndpoint()
+
+{% endif %}
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
 {% if is_rag %}
@@ -59,7 +88,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 {% endif %}
         engine = create_engine(settings.database_url)
         app.state.session_factory = create_session_factory(engine)
+{% if is_fde %}
+        async with mcp.server.session_manager.run():
+            yield
+{% else %}
         yield
+{% endif %}
         await engine.dispose()
 
 {% if is_fullstack %}
@@ -90,8 +124,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(auth_router{{ prefix }})
 {% endif %}
 {% if is_rag %}
-    app.include_router(documents_router)
-    app.include_router(assistant_router)
+    app.include_router(documents_router{{ prefix }})
+    app.include_router(assistant_router{{ prefix }})
+{% if is_fde %}
+    app.include_router(feedback_router{{ prefix }})
+    app.include_router(keys_router{{ prefix }})
+    app.router.routes.append(Route("/mcp", mcp))
+    install_sso(app, settings)
+
+    @app.get("/api/config")
+    async def public_config() -> PublicConfig:
+        return PublicConfig(demo_mode=settings.demo_mode, sso=settings.oidc_issuer is not None)
+
+{% endif %}
 {% else %}
     app.include_router(notes_router{{ prefix }})
 {% endif %}

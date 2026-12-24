@@ -20,25 +20,31 @@ project_type:
     Full-stack web app: fullstack
     Data pipeline: data
     API with Kubernetes, AWS and monitoring: devops
+    Customer project, a document assistant with SSO and connectors: fde
 
 is_api:
   type: bool
-  default: "{{ project_type in ['api', 'rag', 'fullstack', 'devops'] }}"
+  default: "{{ project_type in ['api', 'rag', 'fullstack', 'devops', 'fde'] }}"
   when: false
 
 is_rag:
   type: bool
-  default: "{{ project_type == 'rag' }}"
+  default: "{{ project_type in ['rag', 'fde'] }}"
   when: false
 
 is_fullstack:
   type: bool
-  default: "{{ project_type == 'fullstack' }}"
+  default: "{{ project_type in ['fullstack', 'fde'] }}"
   when: false
 
 is_devops:
   type: bool
   default: "{{ project_type == 'devops' }}"
+  when: false
+
+is_fde:
+  type: bool
+  default: "{{ project_type == 'fde' }}"
   when: false
 
 project_name:
@@ -54,7 +60,7 @@ project_name:
 description:
   type: str
   help: One-line description
-  default: "{{ {'cli': 'A command-line tool.', 'api': 'An HTTP API.', 'rag': 'Answers questions from documents.', 'fullstack': 'A web app.', 'data': 'A data pipeline.', 'devops': 'An HTTP API.'}[project_type] }}"
+  default: "{{ {'cli': 'A command-line tool.', 'api': 'An HTTP API.', 'rag': 'Answers questions from documents.', 'fullstack': 'A web app.', 'data': 'A data pipeline.', 'devops': 'An HTTP API.', 'fde': 'Answers questions from company documents.'}[project_type] }}"
   validator: "{% if '\n' in description %}Keep it on one line.{% endif %}"
 
 author_name:
@@ -82,7 +88,7 @@ auth:
     Email and password with JWT access tokens: jwt
     None: none
   default: jwt
-  when: "{{ is_api and not is_devops }}"
+  when: "{{ is_api and not is_devops and not is_fde }}"
 
 package_name:
   type: str
@@ -138,6 +144,7 @@ _exclude:
   - "{% if not is_fullstack %}/src/*/openapi.py{% endif %}"
   - "{% if not is_fullstack %}/tests/test_web.py{% endif %}"
   - "{% if not is_fullstack %}/docs/decisions/0004-web.md{% endif %}"
+  - "{% if is_rag %}/web/src/notes{% endif %}"
   # fullstack with auth only
   - "{% if auth != 'jwt' %}/web/src/auth{% endif %}"
   # data only
@@ -158,3 +165,21 @@ _exclude:
   - "{% if not is_devops %}/.github/workflows/deploy.yml{% endif %}"
   - "{% if not is_devops %}/docs/runbook.md{% endif %}"
   - "{% if not is_devops %}/docs/decisions/0005-deployment.md{% endif %}"
+  # fde only
+  - "{% if not is_fde %}/docs/customer{% endif %}"
+  - "{% if not is_fde %}/docs/decisions/0006-customer-projects.md{% endif %}"
+  - "{% if not is_fde %}/src/*/assistant/demo.py{% endif %}"
+  - "{% if not is_fde %}/src/*/auth/sso.py{% endif %}"
+  - "{% if not is_fde %}/src/*/connectors{% endif %}"
+  - "{% if not is_fde %}/src/*/feedback{% endif %}"
+  - "{% if not is_fde %}/src/*/keys{% endif %}"
+  - "{% if not is_fde %}/src/*/mcp_server.py{% endif %}"
+  - "{% if not is_fde %}/tests/test_connectors.py{% endif %}"
+  - "{% if not is_fde %}/tests/test_demo.py{% endif %}"
+  - "{% if not is_fde %}/tests/test_feedback.py{% endif %}"
+  - "{% if not is_fde %}/tests/test_mcp.py{% endif %}"
+  - "{% if not is_fde %}/tests/test_sso.py{% endif %}"
+  - "{% if not is_fde %}/web/src/assistant{% endif %}"
+  - "{% if not is_fde %}/web/src/auth/SsoPage.tsx{% endif %}"
+  - "{% if not is_fde %}/web/src/documents{% endif %}"
+  - "{% if not is_fde %}/web/src/keys{% endif %}"

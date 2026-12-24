@@ -43,7 +43,9 @@ def split_text(text: str, limit: int = CHUNK_CHARACTERS) -> list[str]:
     current = ""
     for paragraph in (piece for part in text.split("\n\n") for piece in _cut(part.strip(), limit)):
         fits = len(current) + len(paragraph) + 2 <= limit
-        if current and fits and not paragraph.startswith("#"):
+        # A title directly above another heading would say nothing on its own.
+        only_headings = all(line.startswith("#") for line in current.split("\n\n"))
+        if current and fits and (only_headings or not paragraph.startswith("#")):
             current += "\n\n" + paragraph
         else:
             if current:

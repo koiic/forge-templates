@@ -9,4 +9,8 @@ class DocumentOut(BaseModel):
 
     id: UUID
     title: str
+{% if is_fde %}
+    source: str | None  # Set for synced documents, which are shared and cannot be deleted here.
+    url: str | None
+{% endif %}
     created_at: datetime

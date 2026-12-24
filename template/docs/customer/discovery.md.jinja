@@ -1,0 +1,50 @@
+# Discovery
+
+Fill this in with the customer before you build. Unanswered questions are the most common reason that a
+good demo never reaches production.
+
+## The problem
+
+- Who has the problem, and what do they do today?
+- How often does it happen, and what does it cost in time or money?
+- What would they stop doing if this worked?
+
+## What success means
+
+Agree on numbers before the first demo, and on who decides.
+
+| Measure | Today | Target | How we measure it |
+|---|---|---|---|
+| Right document found | | | `make eval`, on their questions |
+| Correct, cited answers | | | `make eval-answers`, checked by their expert |
+| People who use it every week | | | |
+
+- Which mistakes are acceptable, and which are not?
+- Who signs off, and when?
+
+## Questions and documents
+
+- Collect 30 real questions, with the right answer and the document that has it. Include some that the
+  documents cannot answer. Put them in `evals/cases.yaml`.
+- Where are the documents, how many are there, and how often do they change?
+- Which are out of date or contradict each other? Who owns them?
+- What languages are they in? The included search model only handles English.
+- Are there scans? They need text recognition first.
+
+## Access and rules
+
+- **May everyone who signs in see every synced document?** If not, stop: this starter shares synced
+  documents with all users. See "Who can see what" in [security.md](security.md).
+- What personal or confidential data do the documents contain?
+- May text be sent to Anthropic's API? In which region? How long may it be kept?
+- Which identity provider do they use, and who can register an app there?
+- Where must it run, and who can approve that?
+
+## People
+
+| Role | Name | Reachable by |
+|---|---|---|
+| Sponsor, who decides | | |
+| Expert, who judges answers | | |
+| IT contact, for access | | |
+| Owner after handover | | |

@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup format check test{% if is_api %} dev migrate migration up down{% endif %}{% if is_fullstack %} dev-api dev-web client e2e{% endif %}{% if is_rag %} eval eval-answers traces{% endif %}{% if is_devops %} check-deploy check-alerts check-infra test-cluster{% endif %}{% if project_type == 'data' %} manifest run dev show up down{% endif +%}
+.PHONY: help setup format check test{% if is_api %} dev migrate migration up down{% endif %}{% if is_fullstack %} dev-api dev-web client e2e{% endif %}{% if is_rag %} eval eval-answers traces{% endif %}{% if is_fde %} sync feedback demo{% endif %}{% if is_devops %} check-deploy check-alerts check-infra test-cluster{% endif %}{% if project_type == 'data' %} manifest run dev show up down{% endif +%}
 {% if is_api %}
 
 # To run several projects at once: make dev PORT=8001{{ " WEB_PORT=5174" if is_fullstack }}
@@ -77,7 +77,7 @@ client: ## Regenerate the typed API client after changing the API
 
 # A separate stack on its own port, so tests never touch your development data.
 E2E_PORT ?= 8100
-E2E = PORT=$(E2E_PORT) DB_PORT=0 docker compose --project-name {{ project_name }}-e2e-$(E2E_PORT)
+E2E = {{ "DEMO_MODE=true " if is_fde }}PORT=$(E2E_PORT) DB_PORT=0 docker compose --project-name {{ project_name }}-e2e-$(E2E_PORT)
 
 e2e: ## Test the real app in a browser (needs Docker)
 	npm --prefix web exec -- playwright install chromium
@@ -110,6 +110,19 @@ eval-answers: ## Measure answer quality (calls Claude, costs money)
 
 traces: ## Start a local trace viewer on http://127.0.0.1:16686
 	docker compose up --detach jaeger
+{% endif %}
+{% if is_fde %}
+
+sync: ## Copy the documents of every configured source
+	uv run python -m {{ package_name }}.connectors
+
+feedback: ## Print questions with unhelpful answers, as new eval cases
+	uv run python -m {{ package_name }}.feedback
+
+demo: ## Run a demo in Docker with example documents, without an API key
+	DEMO_MODE=true docker compose up --build --wait api
+	docker compose run --build --rm sync
+	@echo "Open http://127.0.0.1:$(PORT) and create an account."
 {% endif %}
 {% if project_type == 'data' %}
 

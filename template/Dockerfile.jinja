@@ -22,7 +22,7 @@ COPY src ./src
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-dev --no-editable
 {% if is_rag %}
 # Ship the embedding model, so the app starts quickly and needs no download.
-RUN FASTEMBED_CACHE_PATH=/models .venv/bin/python -m {{ package_name }}.embeddings
+RUN FASTEMBED_CACHE_PATH=/models .venv/bin/python -m {{ package_name }}.embeddings && chmod -R a+rX /models
 {% endif %}
 
 FROM python:3.14-slim

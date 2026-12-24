@@ -120,7 +120,7 @@ def create(
 
     if install:
         run("uv", "sync", "--quiet", cwd=target)
-        if project_type == "fullstack":
+        if project_type in {"fullstack", "fde"}:
             run("npm", "--prefix", "web", "install", "--no-audit", "--no-fund", cwd=target)
             run("make", "client", cwd=target)
     if git:
@@ -209,6 +209,18 @@ def new_devops(
 ) -> None:
     """An API ready for Kubernetes: Helm, OpenTofu for AWS, metrics, alerts and a runbook."""
     create("devops", name, description, into, git, install)
+
+
+@new.command("fde")
+def new_fde(
+    name: Name,
+    description: Description = None,
+    into: Into = Path(),
+    git: Git = True,
+    install: Install = True,
+) -> None:
+    """A customer project: document assistant, SSO, connectors, MCP, demo mode and documents."""
+    create("fde", name, description, into, git, install)
 
 
 @app.command()

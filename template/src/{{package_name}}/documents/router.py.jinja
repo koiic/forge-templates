@@ -1,0 +1,45 @@
+from collections.abc import Sequence
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, Query, UploadFile
+
+{% if auth == 'jwt' %}
+from ..auth.dependencies import CurrentUser
+{% endif %}
+from ..db import SessionDep
+from ..errors import InvalidInputError
+from . import service
+from .models import Document
+from .schemas import DocumentOut
+
+{% set user = ', user: CurrentUser' if auth == 'jwt' else '' %}
+{% set uid = ', user.id' if auth == 'jwt' else '' %}
+MAX_BYTES = 10_000_000
+
+router = APIRouter(prefix="/documents", tags=["documents"])
+
+
+@router.post("", response_model=DocumentOut, status_code=201)
+async def add_document(session: SessionDep{{ user }}, file: UploadFile) -> Document:
+    """Add a .md, .txt or .pdf file."""
+    if file.size is None or file.size > MAX_BYTES:
+        raise InvalidInputError(f"The file is larger than {MAX_BYTES // 1_000_000} MB")
+    return await service.add_document(session{{ uid }}, file.filename or "", await file.read())
+
+
+@router.get("", response_model=list[DocumentOut])
+async def list_documents(
+    session: SessionDep,
+{% if auth == 'jwt' %}
+    user: CurrentUser,
+{% endif %}
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    offset: Annotated[int, Query(ge=0, le=1_000_000)] = 0,
+) -> Sequence[Document]:
+    return await service.list_documents(session{{ uid }}, limit=limit, offset=offset)
+
+
+@router.delete("/{document_id}", status_code=204)
+async def delete_document(session: SessionDep{{ user }}, document_id: UUID) -> None:
+    await service.delete_document(session{{ uid }}, document_id)

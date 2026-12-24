@@ -1,12 +1,12 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup format check test{% if project_type == 'api' %} dev migrate migration up down{% endif +%}
+.PHONY: help setup format check test{% if is_api %} dev migrate migration up down{% endif %}{% if is_rag %} eval eval-answers traces{% endif +%}
 
 help: ## Show this help
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
 
 setup: ## Install dependencies and git hooks
 	uv sync
-{% if project_type == 'api' %}
+{% if is_api %}
 	test -f .env || cp .env.example .env
 {% endif %}
 	if git rev-parse --git-dir >/dev/null 2>&1; then uv run prek install; fi
@@ -23,7 +23,7 @@ check: ## Everything CI runs: lint, types, tests
 
 test: ## Run the tests
 	uv run pytest
-{% if project_type == 'api' %}
+{% if is_api %}
 
 dev: ## Run the API locally with auto-reload
 {% if db == 'postgres' %}
@@ -43,4 +43,15 @@ up: ## Run the full stack in Docker
 
 down: ## Stop the Docker stack (keeps data)
 	docker compose down
+{% endif %}
+{% if is_rag %}
+
+eval: ## Measure search quality on the example questions (free)
+	uv run python -m evals.run
+
+eval-answers: ## Measure answer quality (calls Claude, costs money)
+	uv run python -m evals.run --answers
+
+traces: ## Start a local trace viewer on http://127.0.0.1:16686
+	docker compose up --detach jaeger
 {% endif %}

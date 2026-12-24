@@ -2,6 +2,10 @@
 
 import sqlalchemy as sa
 from alembic import op
+{% if is_rag %}
+from pgvector.sqlalchemy import Vector
+from sqlalchemy.dialects.postgresql import TSVECTOR
+{% endif %}
 
 revision = "0001"
 down_revision = None
@@ -11,6 +15,9 @@ depends_on = None
 
 
 def upgrade() -> None:
+{% if is_rag %}
+    op.execute("CREATE EXTENSION IF NOT EXISTS vector")
+{% endif %}
 {% if auth == 'jwt' %}
     op.create_table(
         "users",
@@ -22,6 +29,56 @@ def upgrade() -> None:
         sa.UniqueConstraint("email", name="uq_users_email"),
     )
 {% endif %}
+{% if is_rag %}
+    op.create_table(
+        "documents",
+        sa.Column("id", sa.Uuid(), nullable=False),
+{% if auth == 'jwt' %}
+        sa.Column("owner_id", sa.Uuid(), nullable=False),
+{% endif %}
+        sa.Column("title", sa.String(200), nullable=False),
+        sa.Column("content_hash", sa.String(64), nullable=False),
+        sa.Column("created_at", {{ ts }}, nullable=False),
+        sa.PrimaryKeyConstraint("id", name="pk_documents"),
+{% if auth == 'jwt' %}
+        sa.UniqueConstraint("owner_id", "content_hash", name="uq_documents_owner_id"),
+        sa.ForeignKeyConstraint(
+            ["owner_id"], ["users.id"], name="fk_documents_owner_id_users", ondelete="CASCADE"
+        ),
+{% else %}
+        sa.UniqueConstraint("content_hash", name="uq_documents_content_hash"),
+{% endif %}
+    )
+    op.create_table(
+        "chunks",
+        sa.Column("id", sa.Uuid(), nullable=False),
+        sa.Column("document_id", sa.Uuid(), nullable=False),
+        sa.Column("text", sa.Text(), nullable=False),
+        sa.Column("embedding", Vector(384), nullable=False),
+        sa.Column(
+            "keywords",
+            TSVECTOR(),
+            sa.Computed("to_tsvector('english', text)", persisted=True),
+            nullable=False,
+        ),
+        sa.PrimaryKeyConstraint("id", name="pk_chunks"),
+        sa.ForeignKeyConstraint(
+            ["document_id"],
+            ["documents.id"],
+            name="fk_chunks_document_id_documents",
+            ondelete="CASCADE",
+        ),
+    )
+    op.create_index("ix_chunks_document_id", "chunks", ["document_id"])
+    op.create_index("ix_chunks_keywords", "chunks", ["keywords"], postgresql_using="gin")
+    op.create_index(
+        "ix_chunks_embedding",
+        "chunks",
+        ["embedding"],
+        postgresql_using="hnsw",
+        postgresql_ops={"embedding": "vector_cosine_ops"},
+    )
+{% else %}
     op.create_table(
         "notes",
         sa.Column("id", sa.Uuid(), nullable=False),
@@ -41,10 +98,16 @@ def upgrade() -> None:
 {% if auth == 'jwt' %}
     op.create_index("ix_notes_owner_id", "notes", ["owner_id"])
 {% endif %}
+{% endif %}
 
 
 def downgrade() -> None:
+{% if is_rag %}
+    op.drop_table("chunks")
+    op.drop_table("documents")
+{% else %}
     op.drop_table("notes")
+{% endif %}
 {% if auth == 'jwt' %}
     op.drop_table("users")
 {% endif %}

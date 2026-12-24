@@ -1,0 +1,72 @@
+"""Adds, lists and deletes documents.{% if auth == 'jwt' %} Every query is limited to the owner's documents.{% endif %}"""
+
+import hashlib
+from collections.abc import Sequence
+from uuid import UUID
+
+from sqlalchemy import delete, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.concurrency import run_in_threadpool
+
+from ..embeddings import embed_passages
+from ..errors import ConflictError, NotFoundError
+from .models import Chunk, Document
+from .text import extract_text, split_text
+
+{% set owner = 'owner_id: UUID, ' if auth == 'jwt' else '' %}
+
+{% if auth == 'jwt' %}
+async def add_document(
+    session: AsyncSession, owner_id: UUID, filename: str, data: bytes
+) -> Document:
+{% else %}
+async def add_document(session: AsyncSession, filename: str, data: bytes) -> Document:
+{% endif %}
+    text = await run_in_threadpool(extract_text, filename, data)
+    title = filename.replace("\x00", "")[-200:]
+    chunks = split_text(text)
+    # The title gives each passage context, such as which product it is about.
+    embeddings = await embed_passages([f"{title}\n\n{chunk}" for chunk in chunks])
+
+    document = Document(
+{% if auth == 'jwt' %}
+        owner_id=owner_id,
+{% endif %}
+        title=title,
+        content_hash=hashlib.sha256(text.encode()).hexdigest(),
+    )
+    session.add(document)
+    try:
+        await session.flush()
+    except IntegrityError as error:
+        raise ConflictError("This document was already added") from error
+    session.add_all(
+        Chunk(document_id=document.id, text=chunk, embedding=embedding)
+        for chunk, embedding in zip(chunks, embeddings, strict=True)
+    )
+    await session.commit()
+    return document
+
+
+{% if auth == 'jwt' %}
+async def list_documents(
+    session: AsyncSession, owner_id: UUID, *, limit: int, offset: int
+) -> Sequence[Document]:
+    query = select(Document).where(Document.owner_id == owner_id).order_by(Document.id.desc())
+{% else %}
+async def list_documents(session: AsyncSession, *, limit: int, offset: int) -> Sequence[Document]:
+    query = select(Document).order_by(Document.id.desc())
+{% endif %}
+    return (await session.scalars(query.limit(limit).offset(offset))).all()
+
+
+async def delete_document(session: AsyncSession, {{ owner }}document_id: UUID) -> None:
+{% if auth == 'jwt' %}
+    query = delete(Document).where(Document.id == document_id, Document.owner_id == owner_id)
+{% else %}
+    query = delete(Document).where(Document.id == document_id)
+{% endif %}
+    if await session.scalar(query.returning(Document.id)) is None:
+        raise NotFoundError("Document not found")
+    await session.commit()

@@ -1,0 +1,52 @@
+"""The example corpus and questions, and how to load them."""
+
+from pathlib import Path
+{% if auth == 'jwt' %}
+from uuid import UUID
+{% endif %}
+
+import yaml
+from pydantic import BaseModel, TypeAdapter
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from {{ package_name }}.documents.search import search
+from {{ package_name }}.documents.service import add_document
+
+FOLDER = Path(__file__).parent
+
+
+class EvalCase(BaseModel):
+    question: str
+    document: str | None = None
+    facts: list[str] = []
+
+
+def load_cases() -> list[EvalCase]:
+    text = (FOLDER / "cases.yaml").read_text()
+    return TypeAdapter(list[EvalCase]).validate_python(yaml.safe_load(text))
+
+
+{% if auth == 'jwt' %}
+async def add_corpus(session: AsyncSession, owner_id: UUID) -> None:
+    for path in sorted((FOLDER / "corpus").iterdir()):
+        await add_document(session, owner_id, path.name, path.read_bytes())
+
+
+async def retrieval_ranks(session: AsyncSession, owner_id: UUID) -> dict[str, int | None]:
+{% else %}
+async def add_corpus(session: AsyncSession) -> None:
+    for path in sorted((FOLDER / "corpus").iterdir()):
+        await add_document(session, path.name, path.read_bytes())
+
+
+async def retrieval_ranks(session: AsyncSession) -> dict[str, int | None]:
+{% endif %}
+    """For each answerable question, the position of the first passage from the right document."""
+    ranks: dict[str, int | None] = {}
+    for case in load_cases():
+        if case.document:
+            passages = await search(session, {% if auth == 'jwt' %}owner_id, {% endif %}case.question)
+            titles = [passage.title for passage in passages]
+            found = case.document in titles
+            ranks[case.question] = titles.index(case.document) + 1 if found else None
+    return ranks

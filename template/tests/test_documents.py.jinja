@@ -1,0 +1,49 @@
+from uuid import uuid4
+
+from fastapi.testclient import TestClient
+
+{% set user = ', alice: dict[str, str]' if auth == 'jwt' else '' %}
+{% set h = ', headers=alice' if auth == 'jwt' else '' %}
+
+def test_document_lifecycle(client: TestClient{{ user }}) -> None:
+    file = {"file": ("guide.md", b"# Guide\n\nHello.")}
+    added = client.post("/documents", files=file{{ h }})
+    assert added.status_code == 201
+    assert added.json()["title"] == "guide.md"
+    assert client.get("/documents"{{ h }}).json() == [added.json()]
+
+    assert client.post("/documents", files=file{{ h }}).status_code == 409
+
+    url = f"/documents/{added.json()['id']}"
+    assert client.delete(url{{ h }}).status_code == 204
+    assert client.delete(url{{ h }}).status_code == 404
+    assert client.get("/documents"{{ h }}).json() == []
+
+
+def test_unusable_file_is_rejected(client: TestClient{{ user }}) -> None:
+    response = client.post("/documents", files={"file": ("a.exe", b"x")}{{ h }})
+    assert response.status_code == 422
+    assert "Upload a" in response.json()["detail"]
+
+
+def test_large_file_is_rejected(client: TestClient{{ user }}) -> None:
+    file = {"file": ("a.txt", b"x" * 10_000_001)}
+    assert client.post("/documents", files=file{{ h }}).status_code == 422
+
+
+def test_unknown_document_is_not_found(client: TestClient{{ user }}) -> None:
+    assert client.delete(f"/documents/{uuid4()}"{{ h }}).status_code == 404
+{% if auth == 'jwt' %}
+
+
+def test_other_users_cannot_see_or_delete_a_document(
+    client: TestClient, alice: dict[str, str], bob: dict[str, str]
+) -> None:
+    file = {"file": ("private.md", b"secret")}
+    document = client.post("/documents", files=file, headers=alice).json()
+    assert client.get("/documents", headers=bob).json() == []
+    assert client.delete(f"/documents/{document['id']}", headers=bob).status_code == 404
+    # The same content is not a conflict, which would reveal that someone else has it.
+    assert client.post("/documents", files=file, headers=bob).status_code == 201
+    assert client.get("/documents", headers=alice).json() == [document]
+{% endif %}

@@ -16,6 +16,17 @@ project_type:
   choices:
     Command-line tool: cli
     HTTP API: api
+    RAG app, an API that answers questions from documents: rag
+
+is_api:
+  type: bool
+  default: "{{ project_type in ['api', 'rag'] }}"
+  when: false
+
+is_rag:
+  type: bool
+  default: "{{ project_type == 'rag' }}"
+  when: false
 
 project_name:
   type: str
@@ -30,7 +41,7 @@ project_name:
 description:
   type: str
   help: One-line description
-  default: "{{ 'A command-line tool.' if project_type == 'cli' else 'An HTTP API.' }}"
+  default: "{{ {'cli': 'A command-line tool.', 'api': 'An HTTP API.', 'rag': 'Answers questions from documents.'}[project_type] }}"
   validator: "{% if '\n' in description %}Keep it on one line.{% endif %}"
 
 author_name:
@@ -58,11 +69,16 @@ auth:
     Email and password with JWT access tokens: jwt
     None: none
   default: jwt
-  when: "{{ project_type == 'api' }}"
+  when: "{{ is_api }}"
 
 package_name:
   type: str
   default: "{{ project_name | replace('-', '_') }}"
+  when: false
+
+postgres_image:
+  type: str
+  default: "{{ 'pgvector/pgvector:pg18' if is_rag else 'postgres:18-alpine' }}"
   when: false
 
 _exclude:
@@ -72,23 +88,34 @@ _exclude:
   - "{% if project_type != 'cli' %}/src/*/text.py{% endif %}"
   - "{% if project_type != 'cli' %}/tests/test_cli.py{% endif %}"
   - "{% if project_type != 'cli' or not publish %}/.github/workflows/publish.yml{% endif %}"
-  # api only
-  - "{% if project_type != 'api' %}/src/*/main.py{% endif %}"
-  - "{% if project_type != 'api' %}/src/*/db.py{% endif %}"
-  - "{% if project_type != 'api' %}/src/*/errors.py{% endif %}"
-  - "{% if project_type != 'api' %}/src/*/health.py{% endif %}"
-  - "{% if project_type != 'api' %}/src/*/middleware.py{% endif %}"
-  - "{% if project_type != 'api' %}/src/*/notes{% endif %}"
-  - "{% if project_type != 'api' %}/tests/conftest.py{% endif %}"
-  - "{% if project_type != 'api' %}/tests/test_app.py{% endif %}"
-  - "{% if project_type != 'api' %}/tests/test_migrations.py{% endif %}"
-  - "{% if project_type != 'api' %}/tests/test_notes.py{% endif %}"
-  - "{% if project_type != 'api' %}/tests/test_settings.py{% endif %}"
-  - "{% if project_type != 'api' %}/migrations{% endif %}"
-  - "{% if project_type != 'api' %}/alembic.ini{% endif %}"
-  - "{% if project_type != 'api' %}/compose.yaml{% endif %}"
-  - "{% if project_type != 'api' %}/.env.example{% endif %}"
-  - "{% if project_type != 'api' %}/docs/decisions/0002-api-structure.md{% endif %}"
+  # api and rag
+  - "{% if not is_api %}/src/*/main.py{% endif %}"
+  - "{% if not is_api %}/src/*/db.py{% endif %}"
+  - "{% if not is_api %}/src/*/errors.py{% endif %}"
+  - "{% if not is_api %}/src/*/health.py{% endif %}"
+  - "{% if not is_api %}/src/*/middleware.py{% endif %}"
+  - "{% if not is_api or is_rag %}/src/*/notes{% endif %}"
+  - "{% if not is_api %}/tests/conftest.py{% endif %}"
+  - "{% if not is_api %}/tests/test_app.py{% endif %}"
+  - "{% if not is_api %}/tests/test_migrations.py{% endif %}"
+  - "{% if not is_api or is_rag %}/tests/test_notes.py{% endif %}"
+  - "{% if not is_api %}/tests/test_settings.py{% endif %}"
+  - "{% if not is_api %}/migrations{% endif %}"
+  - "{% if not is_api %}/alembic.ini{% endif %}"
+  - "{% if not is_api %}/compose.yaml{% endif %}"
+  - "{% if not is_api %}/.env.example{% endif %}"
+  - "{% if not is_api %}/docs/decisions/0002-api-structure.md{% endif %}"
   # api with auth only
-  - "{% if project_type != 'api' or auth != 'jwt' %}/src/*/auth{% endif %}"
-  - "{% if project_type != 'api' or auth != 'jwt' %}/tests/test_auth.py{% endif %}"
+  - "{% if not is_api or auth != 'jwt' %}/src/*/auth{% endif %}"
+  - "{% if not is_api or auth != 'jwt' %}/tests/test_auth.py{% endif %}"
+  # rag only
+  - "{% if not is_rag %}/evals{% endif %}"
+  - "{% if not is_rag %}/src/*/assistant{% endif %}"
+  - "{% if not is_rag %}/src/*/documents{% endif %}"
+  - "{% if not is_rag %}/src/*/embeddings.py{% endif %}"
+  - "{% if not is_rag %}/src/*/tracing.py{% endif %}"
+  - "{% if not is_rag %}/tests/test_assistant.py{% endif %}"
+  - "{% if not is_rag %}/tests/test_documents.py{% endif %}"
+  - "{% if not is_rag %}/tests/test_search.py{% endif %}"
+  - "{% if not is_rag %}/tests/test_text.py{% endif %}"
+  - "{% if not is_rag %}/docs/decisions/0003-rag.md{% endif %}"

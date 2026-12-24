@@ -1,0 +1,83 @@
+"""Hybrid search: finds passages by meaning and by keyword, then merges the two rankings.
+
+Meaning finds paraphrases. Keywords find exact terms, such as error codes and names.
+"""
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from uuid import UUID
+
+{% if auth == 'jwt' %}
+from sqlalchemy import Text, cast, func, select, text
+{% else %}
+from sqlalchemy import Text, cast, func, select
+{% endif %}
+from sqlalchemy.dialects.postgresql import TSQUERY, plainto_tsquery
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from ..embeddings import embed_query
+from .models import Chunk, Document
+
+CANDIDATES = 20
+
+
+@dataclass(frozen=True, slots=True)
+class Passage:
+    chunk_id: UUID
+    document_id: UUID
+    title: str
+    text: str
+
+
+def fuse(rankings: Sequence[Sequence[UUID]], k: int = 60) -> list[UUID]:
+    """Reciprocal rank fusion: rewards passages that rank well in any list, most of all in several.
+
+    It compares positions, because the scores of the two searches are not on the same scale.
+    """
+    scores: dict[UUID, float] = {}
+    for ranking in rankings:
+        for position, item in enumerate(ranking, start=1):
+            scores[item] = scores.get(item, 0) + 1 / (k + position)
+    return sorted(scores, key=lambda item: scores[item], reverse=True)
+
+
+{% if auth == 'jwt' %}
+async def search(
+    session: AsyncSession, owner_id: UUID, query: str, *, limit: int = 6
+) -> list[Passage]:
+{% else %}
+async def search(session: AsyncSession, query: str, *, limit: int = 6) -> list[Passage]:
+{% endif %}
+    query = query.replace("\x00", "")
+    vector = await embed_query(query)
+{% if auth == 'jwt' %}
+    candidates = (
+        select(Chunk.id)
+        .join(Document, Chunk.document_id == Document.id)
+        .where(Document.owner_id == owner_id)
+        .limit(CANDIDATES)
+    )
+    # Keep scanning the index until enough of this owner's passages are found.
+    await session.execute(text("SET LOCAL hnsw.iterative_scan = strict_order"))
+{% else %}
+    candidates = select(Chunk.id).limit(CANDIDATES)
+{% endif %}
+    by_meaning = await session.scalars(candidates.order_by(Chunk.embedding.cosine_distance(vector)))
+
+    # Match passages with any of the words. By default Postgres would require all of them.
+    all_words = cast(plainto_tsquery("english", query), Text)
+    any_word = cast(func.replace(all_words, " & ", " | "), TSQUERY)
+    by_keyword = await session.scalars(
+        candidates.where(Chunk.keywords.op("@@")(any_word)).order_by(
+            func.ts_rank_cd(Chunk.keywords, any_word).desc(), Chunk.id
+        )
+    )
+
+    best = fuse([by_meaning.all(), by_keyword.all()])[:limit]
+    rows = await session.execute(
+        select(Chunk.id, Document.id, Document.title, Chunk.text)
+        .join(Document, Chunk.document_id == Document.id)
+        .where(Chunk.id.in_(best))
+    )
+    passages = {row[0]: Passage(*row) for row in rows}
+    return [passages[item] for item in best if item in passages]

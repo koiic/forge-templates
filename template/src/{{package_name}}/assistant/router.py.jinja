@@ -1,0 +1,27 @@
+from fastapi import APIRouter, Request
+
+{% if auth == 'jwt' %}
+from ..auth.dependencies import CurrentUser
+from ..db import SessionDep
+{% endif %}
+from .agent import Context, ask
+from .schemas import Answer, Question
+
+router = APIRouter(tags=["assistant"])
+
+
+@router.post("/ask")
+{% if auth == 'jwt' %}
+async def ask_question(
+    request: Request, session: SessionDep, user: CurrentUser, data: Question
+) -> Answer:
+    """Answer a question from your documents, with sources."""
+    context = Context(request.app.state.session_factory, user.id)
+    # Answering takes a while. Do not hold a database connection in the meantime.
+    await session.close()
+{% else %}
+async def ask_question(request: Request, data: Question) -> Answer:
+    """Answer a question from the documents, with sources."""
+    context = Context(request.app.state.session_factory)
+{% endif %}
+    return await ask(data.question, context, request.app.state.model)

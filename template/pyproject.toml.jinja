@@ -8,12 +8,22 @@ requires-python = ">=3.14"
 authors = [{ name = {{ author_name | to_json(ensure_ascii=False) }} }]
 {% endif %}
 dependencies = [
-{% if project_type == 'api' %}
+{% if is_api %}
 {% if db == 'sqlite' %}
     "aiosqlite>=0.22.1",
 {% endif %}
     "alembic>=1.20.1",
+{% if is_rag %}
+    "anthropic>=2.25.0",
+{% endif %}
     "fastapi>=0.168.4",
+{% if is_rag %}
+    "fastembed>=0.10.0",
+    "opentelemetry-exporter-otlp-proto-http>=1.46.2",
+    "opentelemetry-instrumentation-fastapi>=0.67b2",
+    "opentelemetry-sdk>=1.46.2",
+    "pgvector>=0.5.1",
+{% endif %}
 {% if db == 'postgres' %}
     "psycopg[binary]>=3.3.11",
 {% endif %}
@@ -21,9 +31,17 @@ dependencies = [
     "pwdlib[argon2]>=0.4.2",
     "pydantic[email]>=2.14.4",
 {% endif %}
+{% if is_rag %}
+    "pydantic-ai-slim[anthropic]>=2.84.0",
+{% endif %}
     "pydantic-settings>=2.16.4",
+{% if is_rag %}
+    "pypdf>=7.4.2",
+{% endif %}
 {% if auth == 'jwt' %}
     "pyjwt>=2.15.1",
+{% endif %}
+{% if auth == 'jwt' or is_rag %}
     "python-multipart>=0.0.20",
 {% endif %}
     "sqlalchemy[asyncio]>=2.1.10",
@@ -43,14 +61,17 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-{% if project_type == 'api' %}
+{% if is_api %}
     "httpx2>=2.18.2",
 {% endif %}
     "prek>=0.6.2",
+{% if is_rag %}
+    "pydantic-evals>=2.84.0",
+{% endif %}
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
     "ruff>=0.17.8",
-{% if project_type == 'api' and db == 'postgres' %}
+{% if is_api and db == 'postgres' %}
     "testcontainers>=4.16.0",
 {% endif %}
     "ty>=1.5.0",
@@ -77,16 +98,27 @@ select = [
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "S105", "S106"] # asserts and fake credentials are fine in tests
+{% if is_rag %}
+"evals/**" = ["S101"]
+{% endif %}
 
+{% if is_rag %}
+[tool.ruff.lint.isort]
+known-local-folder = ["evals"]
+
+{% endif %}
 [tool.pytest]
 testpaths = ["tests"]
+{% if is_rag %}
+pythonpath = ["."]
+{% endif %}
 strict = true
 addopts = ["--cov", "--cov-report=term-missing:skip-covered"]
 
 [tool.coverage.run]
 source = ["{{ package_name }}"]
 branch = true
-{% if project_type == 'api' %}
+{% if is_api %}
 concurrency = ["thread", "greenlet"]
 {% endif %}
 

@@ -16,7 +16,7 @@ forge new api my-app
 
 You can also install without a checkout: `uv tool install git+https://github.com/koiic/forge-templates`.
 
-You need [uv](https://docs.astral.sh/uv/) and Git. API projects also need Docker.
+You need [uv](https://docs.astral.sh/uv/) and Git. API and RAG projects also need Docker.
 
 ## Project types
 
@@ -25,10 +25,12 @@ You need [uv](https://docs.astral.sh/uv/) and Git. API projects also need Docker
 | `forge new cli NAME` | Typer, structured logs | `--no-publish`, `--publish` (PyPI workflow) |
 | `forge new api NAME` | FastAPI, SQLAlchemy, Alembic | `--db postgres\|sqlite`, `--auth jwt\|none` |
 
-Both include uv, Ruff, ty, pytest, Docker, GitHub Actions, Dependabot, Git hooks, a `CLAUDE.md` and
+| `forge new rag NAME` | `api` plus Claude, hybrid search, citations, evals, tracing | `--auth jwt\|none` |
+
+All include uv, Ruff, ty, pytest, Docker, GitHub Actions, Dependabot, Git hooks, a `CLAUDE.md` and
 decision records. `forge new api --help` lists every option.
 
-Planned: `rag`, `fullstack`, `data`, `devops` and `fde`.
+Planned: `fullstack`, `data`, `devops` and `fde`.
 
 ## Other ways to start
 
@@ -51,6 +53,7 @@ a Git version tag that is newer than the one the project was created from.
 ## Cookbook
 
 - [Add a feature to an API](cookbook/add-an-api-feature.md)
+- [Improve a RAG app](cookbook/improve-a-rag-app.md)
 - [Add a command to a CLI](cookbook/add-a-cli-command.md)
 - [Change or extend the templates](cookbook/extend-the-templates.md)
 

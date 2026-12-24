@@ -10,12 +10,20 @@ RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-dev --no-ins
 COPY README.md ./
 COPY src ./src
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-dev --no-editable
+{% if is_rag %}
+# Ship the embedding model, so the app starts quickly and needs no download.
+RUN FASTEMBED_CACHE_PATH=/models .venv/bin/python -m {{ package_name }}.embeddings
+{% endif %}
 
 FROM python:3.14-slim
 RUN useradd --uid 10001 --create-home app
 WORKDIR /app
 COPY --from=build /app/.venv ./.venv
-{% if project_type == 'api' %}
+{% if is_rag %}
+COPY --from=build /models /models
+ENV FASTEMBED_CACHE_PATH=/models HF_HUB_OFFLINE=1
+{% endif %}
+{% if is_api %}
 COPY alembic.ini ./
 COPY migrations ./migrations
 {% if db == 'sqlite' %}
@@ -24,7 +32,7 @@ RUN install --directory --owner app /data
 {% endif %}
 ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1
 USER app
-{% if project_type == 'api' %}
+{% if is_api %}
 EXPOSE 8000
 CMD ["uvicorn", "{{ package_name }}.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]
 {% else %}

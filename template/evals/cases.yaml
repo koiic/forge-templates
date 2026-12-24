@@ -1,0 +1,47 @@
+# Each case has a question, the document that answers it, and facts a good answer must mention.
+# No document means the corpus cannot answer the question, and the assistant should say so.
+# Replace the cases and the corpus with your own. Real questions from real users work best.
+- question: How long is the frame guaranteed for?
+  document: warranty.md
+  facts: [five|5]
+- question: Will you replace worn brake pads for free?
+  document: warranty.md
+  facts: ["not covered|no|aren't covered"]
+- question: Where do I find my serial number?
+  document: warranty.md
+  facts: [bottom bracket]
+- question: I changed my mind about the bike. How long do I have to send it back?
+  document: returns.md
+  facts: ["30"]
+- question: When will I get my money back?
+  document: returns.md
+  facts: [ten|10]
+- question: What does E12 mean?
+  document: error-codes.md
+  facts: [magnet]
+- question: My display shows E21, how do I fix it?
+  document: error-codes.md
+  facts: [app]
+- question: The bike overheated on a climb. What now?
+  document: error-codes.md
+  facts: [fifteen|15]
+- question: How should I keep the bike over the winter?
+  document: battery-care.md
+  facts: ["60"]
+- question: Can I take the bike on a plane?
+  document: battery-care.md
+  facts: ["160"]
+- question: What does shipping to Germany cost?
+  document: delivery.md
+  facts: ["79"]
+- question: Do I have to put the bike together myself?
+  document: delivery.md
+  facts: [pedals]
+- question: What happens to a leased bike when someone quits their job?
+  document: leasing.md
+  facts: [buy, hand]
+- question: We are a team of three. Can we lease?
+  document: leasing.md
+  facts: [five|5]
+- question: Who is the chief executive?
+- question: Do you sell children's bikes?

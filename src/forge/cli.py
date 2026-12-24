@@ -127,7 +127,7 @@ def create(
 
     typer.secho(f"\nCreated {target}", fg="green")
     typer.echo(
-        f"\n  cd {target}\n  make setup\n  make {'dev' if project_type == 'api' else 'check'}"
+        f"\n  cd {target}\n  make setup\n  make {'check' if project_type == 'cli' else 'dev'}"
     )
 
 
@@ -156,6 +156,19 @@ def new_api(
 ) -> None:
     """An HTTP API: FastAPI, SQLAlchemy, Alembic, tests, Docker and CI."""
     create("api", name, description, into, git, install, db=db.value, auth=auth.value)
+
+
+@new.command("rag")
+def new_rag(
+    name: Name,
+    description: Description = None,
+    auth: Annotated[Auth, typer.Option(help="Authentication.")] = Auth.jwt,
+    into: Into = Path(),
+    git: Git = True,
+    install: Install = True,
+) -> None:
+    """An API that answers questions from documents: Claude, pgvector, citations and evals."""
+    create("rag", name, description, into, git, install, auth=auth.value)
 
 
 @app.command()

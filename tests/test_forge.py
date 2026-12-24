@@ -42,6 +42,18 @@ def test_renders_cleanly(args: list[str], tmp_path: Path) -> None:
     assert tomllib.loads((project / "pyproject.toml").read_text())["project"]["name"] == "my-app"
 
 
+@pytest.mark.parametrize("name", ["a", "long-" * 7 + "name"])
+@pytest.mark.parametrize("args", VARIANTS.values(), ids=VARIANTS.keys())
+def test_style_does_not_depend_on_the_name(args: list[str], name: str, tmp_path: Path) -> None:
+    """Line lengths and import order can change with the name, and would fail the project's CI."""
+    project = forge_new(args, tmp_path, name)
+    for command in (["format", "--check"], ["check"]):
+        result = subprocess.run(
+            ["ruff", *command, "--no-cache"], cwd=project, capture_output=True, text=True
+        )
+        assert result.returncode == 0, result.stdout
+
+
 def test_each_type_gets_only_its_own_files(tmp_path: Path) -> None:
     cli = files(forge_new(["cli"], tmp_path / "a"))
     api = files(forge_new(["api"], tmp_path / "b"))
@@ -57,6 +69,14 @@ def test_each_type_gets_only_its_own_files(tmp_path: Path) -> None:
             for name in ("__init__", "dependencies", "models", "router", "schemas", "service")
         ),
     }
+
+
+def test_rag_replaces_the_notes_example(tmp_path: Path) -> None:
+    rag = files(forge_new(["rag"], tmp_path / "a"))
+    api = files(forge_new(["api"], tmp_path / "b"))
+    assert {"evals/cases.yaml", "src/my_app/assistant/agent.py"} <= rag - api
+    assert not any("notes" in path for path in rag)
+    assert not any("evals" in path or "documents" in path for path in api)
 
 
 def test_awkward_description(tmp_path: Path) -> None:

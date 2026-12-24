@@ -1,0 +1,51 @@
+from io import BytesIO
+
+import pytest
+from pypdf import PdfWriter
+
+from {{ package_name }}.documents.text import extract_text, split_text
+from {{ package_name }}.errors import InvalidInputError
+
+
+def blank_pdf(password: str | None = None) -> bytes:
+    writer = PdfWriter()
+    writer.add_blank_page(100, 100)
+    if password:
+        writer.encrypt(password, algorithm="RC4-128")
+    buffer = BytesIO()
+    writer.write(buffer)
+    return buffer.getvalue()
+
+
+def test_extract_text_cleans_up() -> None:
+    assert extract_text("a.TXT", b" one\r\n\r\ntwo\x00 ") == "one\n\ntwo"
+
+
+@pytest.mark.parametrize(
+    ("name", "data", "message"),
+    [
+        ("a.exe", b"x", "Upload a"),
+        ("a.txt", b"\xff", "not UTF-8"),
+        ("a.txt", b"  \n", "no text"),
+        ("a.txt", b"x" * 500_001, "more than"),
+        ("a.pdf", b"not a pdf", "damaged"),
+        ("a.pdf", blank_pdf(), "OCR"),
+        ("a.pdf", blank_pdf("secret"), "password"),
+    ],
+)
+def test_unusable_files_are_rejected(name: str, data: bytes, message: str) -> None:
+    with pytest.raises(InvalidInputError, match=message):
+        extract_text(name, data)
+
+
+def test_paragraphs_are_packed_and_headings_start_a_chunk() -> None:
+    assert split_text("one\n\ntwo\n\n# Next\n\nthree") == ["one\n\ntwo", "# Next\n\nthree"]
+    assert split_text("aaaa\n\nbbbb", limit=9) == ["aaaa", "bbbb"]
+
+
+def test_long_paragraphs_are_cut_at_spaces_without_losing_text() -> None:
+    text = " ".join(f"word{number}" for number in range(100))
+    chunks = split_text(text, limit=50)
+    assert max(map(len, chunks)) <= 50
+    assert " ".join(chunks) == text
+    assert split_text("x" * 25, limit=10) == ["x" * 10, "x" * 10, "x" * 5]

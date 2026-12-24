@@ -16,6 +16,22 @@ class ConflictError(AppError):
     status_code = 409
 
 
+{% if is_rag %}
+class InvalidInputError(AppError):
+    status_code = 422
+
+
+class UpstreamError(AppError):
+    """A service we depend on failed."""
+
+    status_code = 502
+
+
+class NotConfiguredError(AppError):
+    status_code = 503
+
+
+{% endif %}
 async def handle_app_error(_request: Request, error: Exception) -> JSONResponse:
     status_code = error.status_code if isinstance(error, AppError) else 500
     return JSONResponse({"detail": str(error)}, status_code=status_code)

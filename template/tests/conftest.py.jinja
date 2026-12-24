@@ -19,7 +19,7 @@ from {{ package_name }}.settings import Settings
 {% if db == 'postgres' %}
 def database_url() -> Iterator[str]:
     """A real Postgres in a throwaway container. Needs Docker."""
-    with PostgresContainer("postgres:18-alpine", driver="psycopg") as postgres:
+    with PostgresContainer("{{ postgres_image }}", driver="psycopg") as postgres:
         yield postgres.get_connection_url()
 {% else %}
 def database_url(tmp_path_factory: pytest.TempPathFactory) -> str:

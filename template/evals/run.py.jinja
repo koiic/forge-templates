@@ -1,0 +1,119 @@
+"""Measure quality on the example questions, in a throwaway database.
+
+`make eval`: does search find the right document? Free, and needs no API key.
+`make eval-answers`: are the answers right, cited and grounded? Calls Claude, which costs money.
+"""
+
+import argparse
+import asyncio
+import re
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from alembic import command
+from alembic.config import Config
+from pydantic_evals import Case, Dataset
+from pydantic_evals.evaluators import Evaluator, EvaluatorContext, LLMJudge
+from testcontainers.community.postgres import PostgresContainer
+
+from {{ package_name }}.assistant.agent import Context, ask, build_model
+from {{ package_name }}.assistant.schemas import Answer
+{% if auth == 'jwt' %}
+from {{ package_name }}.auth.models import User
+{% endif %}
+from {{ package_name }}.db import create_engine, create_session_factory
+from {{ package_name }}.settings import Settings
+
+from .data import EvalCase, add_corpus, load_cases, retrieval_ranks
+
+type AnswerContext = EvaluatorContext[str, Answer, EvalCase]
+
+
+@dataclass
+class Checks(Evaluator[str, Answer, EvalCase]):
+    """Checks that need no model, so they are cheap and always give the same result."""
+
+    def evaluate(self, ctx: AnswerContext) -> dict[str, bool]:
+        case = ctx.metadata
+        assert case is not None
+        if case.document is None:
+            return {"declines": not ctx.output.sources}
+        answer = ctx.output.answer
+        return {
+            "cites_right_document": case.document in {s.title for s in ctx.output.sources},
+            "has_facts": all(re.search(fact, answer, re.IGNORECASE) for fact in case.facts),
+        }
+
+
+def report_retrieval(ranks: dict[str, int | None]) -> None:
+    for question, rank in ranks.items():
+        print(f"{rank or 'missed':>6}  {question}")
+    found = [rank for rank in ranks.values() if rank]
+    print(f"\nRight document first:   {found.count(1) / len(ranks):.0%}")
+    print(f"Right document found:   {len(found) / len(ranks):.0%}")
+    print(f"Mean reciprocal rank:   {sum(1 / rank for rank in found) / len(ranks):.2f}")
+
+
+async def evaluate_answers(context: Any, settings: Settings) -> None:
+    model = build_model(settings)
+    if model is None:
+        raise SystemExit("Set ANTHROPIC_API_KEY, or run `ant auth login`.")
+    dataset = Dataset[str, Answer, EvalCase](
+        name="answers",
+        cases=[Case(name=c.question, inputs=c.question, metadata=c) for c in load_cases()],
+        evaluators=[
+            Checks(),
+            LLMJudge(
+                rubric="Every claim in `answer` is supported by the text of `sources`. "
+                "An answer that only says the information is not available also passes.",
+                include_input=True,
+                model=model,
+            ),
+        ],
+    )
+
+    async def answer(question: str) -> Answer:
+        return await ask(question, context(), model)
+
+    report = await dataset.evaluate(answer, max_concurrency=4)
+    for case in report.cases:
+        print(f"\nQ: {case.name}\nA: {case.output.answer}")
+    report.print(include_reasons=True, include_durations=False)
+
+
+async def main(url: str, *, answers: bool) -> None:
+    engine = create_engine(url)
+    factory = create_session_factory(engine)
+    async with factory() as session:
+{% if auth == 'jwt' %}
+        user = User(email="evals@example.com", password_hash="unused")  # noqa: S106
+        session.add(user)
+        await session.commit()
+        await add_corpus(session, user.id)
+        if answers:
+            settings = Settings.model_validate({"database_url": url, "secret_key": "unused" * 6})
+            await evaluate_answers(lambda: Context(factory, user.id), settings)
+        else:
+            report_retrieval(await retrieval_ranks(session, user.id))
+{% else %}
+        await add_corpus(session)
+        if answers:
+            settings = Settings.model_validate({"database_url": url})
+            await evaluate_answers(lambda: Context(factory), settings)
+        else:
+            report_retrieval(await retrieval_ranks(session))
+{% endif %}
+    await engine.dispose()
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--answers", action="store_true")
+    args = parser.parse_args()
+    with PostgresContainer("pgvector/pgvector:pg18", driver="psycopg") as postgres:
+        database_url = postgres.get_connection_url()
+        config = Config(Path(__file__).parents[1] / "alembic.ini")
+        config.attributes["database_url"] = database_url
+        command.upgrade(config, "head")
+        asyncio.run(main(database_url, answers=args.answers))

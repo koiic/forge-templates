@@ -4,16 +4,34 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+{% if is_rag %}
+from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
+from opentelemetry.sdk.trace.export import BatchSpanProcessor
+from starlette.concurrency import run_in_threadpool
+{% endif %}
 
 from . import errors, health
+{% if is_rag %}
+from .assistant.agent import build_model
+from .assistant.router import router as assistant_router
+{% endif %}
 {% if auth == 'jwt' %}
 from .auth.router import router as auth_router
 {% endif %}
 from .db import create_engine, create_session_factory
+{% if is_rag %}
+from .documents.router import router as documents_router
+from .embeddings import load_model
+{% endif %}
 from .log import configure_logging
 from .middleware import RequestLogMiddleware
+{% if not is_rag %}
 from .notes.router import router as notes_router
+{% endif %}
 from .settings import Settings
+{% if is_rag %}
+from .tracing import configure_tracing
+{% endif %}
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -22,6 +40,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
+{% if is_rag %}
+        await run_in_threadpool(load_model)  # So that the first request is not slow.
+{% endif %}
         engine = create_engine(settings.database_url)
         app.state.session_factory = create_session_factory(engine)
         yield
@@ -29,11 +50,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(title="{{ project_name }}", lifespan=lifespan)
     app.state.settings = settings
+{% if is_rag %}
+    app.state.model = build_model(settings)
+    if settings.otel_exporter_otlp_endpoint:
+        exporter = OTLPSpanExporter(f"{settings.otel_exporter_otlp_endpoint}/v1/traces")
+        configure_tracing(app, BatchSpanProcessor(exporter), include_content=settings.trace_content)
+{% endif %}
     app.add_middleware(RequestLogMiddleware)
     errors.install(app)
     app.include_router(health.router)
 {% if auth == 'jwt' %}
     app.include_router(auth_router)
 {% endif %}
+{% if is_rag %}
+    app.include_router(documents_router)
+    app.include_router(assistant_router)
+{% else %}
     app.include_router(notes_router)
+{% endif %}
     return app

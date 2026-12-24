@@ -14,7 +14,7 @@ x-app: &app
 services:
 {% if db == 'postgres' %}
   db:
-    image: postgres:18-alpine
+    image: {{ postgres_image }}
     environment:
       POSTGRES_USER: app
       POSTGRES_PASSWORD: app
@@ -29,6 +29,16 @@ services:
       interval: 2s
       timeout: 3s
       retries: 30
+
+{% endif %}
+{% if is_rag %}
+  # Shows traces at http://127.0.0.1:16686. Started only by `make traces`.
+  jaeger:
+    image: jaegertracing/jaeger:2.23.0
+    profiles: [traces]
+    ports:
+      - "127.0.0.1:16686:16686"
+      - "127.0.0.1:4318:4318"
 
 {% endif %}
   migrate:

@@ -7,4 +7,6 @@ VARIANTS: dict[str, list[str]] = {
     "api-postgres-none": ["api", "--auth", "none"],
     "api-sqlite-jwt": ["api", "--db", "sqlite"],
     "api-sqlite-none": ["api", "--db", "sqlite", "--auth", "none"],
+    "rag-jwt": ["rag"],
+    "rag-none": ["rag", "--auth", "none"],
 }

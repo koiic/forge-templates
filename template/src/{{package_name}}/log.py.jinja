@@ -40,7 +40,7 @@ def configure_logging(level: str = "INFO") -> None:
     root = logging.getLogger()
     root.handlers = [handler]
     root.setLevel(level)
-{% if project_type == 'api' %}
+{% if is_api %}
 
     # Uvicorn installs its own handlers; route it through ours instead.
     for name in ("uvicorn", "uvicorn.error"):

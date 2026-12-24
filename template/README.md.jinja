@@ -4,7 +4,7 @@
 
 ## Quick start
 
-You need [uv](https://docs.astral.sh/uv/){% if project_type == 'api' %} and Docker{% endif +%}.
+You need [uv](https://docs.astral.sh/uv/){% if is_api %} and Docker{% endif +%}.
 
 ```bash
 make setup
@@ -27,6 +27,25 @@ make dev
 ```
 
 Then open http://127.0.0.1:8000/docs. To run the whole stack in Docker instead, use `make up`.
+{% if is_rag %}
+
+To get answers, the app needs access to Claude: put `ANTHROPIC_API_KEY` in `.env`, or run
+`ant auth login` ([ant CLI](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart)).
+The Docker stack needs the key. Everything else works without either. Then add a document with
+`POST /documents`, and ask about it with `POST /ask`.
+
+## Measure quality
+
+`make eval` checks whether search finds the right documents. It is free. `make eval-answers` checks
+whether the answers are correct, cited and supported by their sources. It calls Claude, so it costs money.
+
+Both use the example questions in `evals/`. Replace them with real questions about your own documents,
+and run the evals before and after every change to prompts, models or search.
+
+To see each search and model call, run `make traces`, uncomment `OTEL_EXPORTER_OTLP_ENDPOINT` in
+`.env` and open http://127.0.0.1:16686. Questions and document text are left out unless you set
+`TRACE_CONTENT=true`.
+{% endif %}
 {% endif %}
 
 Run `make` to see every command, and `make check` before you push.
@@ -40,7 +59,13 @@ Run `make` to see every command, and `make check` before you push.
 | `src/{{ package_name }}/text.py` | Core logic (example, replace it) |
 {% else %}
 | `src/{{ package_name }}/main.py` | Builds the app |
+{% if is_rag %}
+| `src/{{ package_name }}/documents/` | Uploads, splitting into passages, and search |
+| `src/{{ package_name }}/assistant/` | The agent: instructions, tools and citation checks |
+| `evals/` | Example documents and questions, to measure quality |
+{% else %}
 | `src/{{ package_name }}/notes/` | Example feature: copy its shape for new ones |
+{% endif %}
 {% if auth == 'jwt' %}
 | `src/{{ package_name }}/auth/` | Sign-up, sign-in and the current user |
 {% endif %}
@@ -48,7 +73,7 @@ Run `make` to see every command, and `make check` before you push.
 {% endif %}
 | `src/{{ package_name }}/settings.py` | Configuration from environment variables |
 | `docs/decisions/` | Why the project is built this way |
-{% if project_type == 'api' %}
+{% if is_api %}
 
 ## Before you deploy
 
@@ -56,6 +81,9 @@ Run `make` to see every command, and `make check` before you push.
 - Set `SECRET_KEY` (`openssl rand -hex 32`). The app refuses to start with the example key.
 {% endif %}
 - Set `DATABASE_URL`, and run `alembic upgrade head` as a separate step before starting the app.
+{% if is_rag %}
+- Set `ANTHROPIC_API_KEY`, and a spending limit for it in the Claude Console.
+{% endif %}
 - Put it behind a proxy that handles TLS and rate limiting. Neither is included here.
 {% if auth == 'jwt' %}
 - Email verification, password reset and token revocation are not included. An access token

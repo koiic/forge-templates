@@ -1,0 +1,70 @@
+from pathlib import Path
+
+import duckdb
+import pytest
+
+from {{ package_name }}.ingest import ingest
+
+HEADER = "id,customer_id,status,amount,ordered_at,updated_at"
+
+
+@pytest.fixture
+def warehouse(tmp_path: Path) -> Path:
+    return tmp_path / "test.duckdb"
+
+
+def write_orders(folder: Path, *rows: str, header: str = HEADER) -> None:
+    (folder / "customers.csv").write_text(
+        "id,name,country,updated_at\n1,Ada,NG,2026-01-01T00:00:00Z\n"
+    )
+    (folder / "orders.csv").write_text("\n".join([header, *rows, ""]))
+
+
+def order(order_id: int, status: str, updated_at: str, amount: str = "10.10") -> str:
+    return f"{order_id},1,{status},{amount},2026-01-01T00:00:00Z,{updated_at}T00:00:00Z"
+
+
+def stored(warehouse: Path) -> list[tuple[int, str]]:
+    with duckdb.connect(str(warehouse), read_only=True) as connection:
+        return connection.sql("select id, status from raw.orders order by id").fetchall()
+
+
+def test_running_twice_changes_nothing(tmp_path: Path, warehouse: Path) -> None:
+    write_orders(tmp_path, order(1, "placed", "2026-01-02"))
+    assert ingest(tmp_path, warehouse) == {"customers": 1, "orders": 1}
+    assert ingest(tmp_path, warehouse)["orders"] == 0
+    assert stored(warehouse) == [(1, "placed")]
+
+
+def test_changed_rows_are_updated_in_place(tmp_path: Path, warehouse: Path) -> None:
+    write_orders(tmp_path, order(1, "placed", "2026-01-02"))
+    ingest(tmp_path, warehouse)
+    write_orders(tmp_path, order(1, "completed", "2026-01-03"), order(2, "placed", "2026-01-03"))
+    assert ingest(tmp_path, warehouse)["orders"] == 2
+    assert stored(warehouse) == [(1, "completed"), (2, "placed")]
+
+
+def test_position_survives_losing_the_cache(tmp_path: Path, warehouse: Path) -> None:
+    """Containers start with an empty disk, apart from the warehouse."""
+    write_orders(tmp_path, order(1, "placed", "2026-01-02"))
+    ingest(tmp_path, warehouse)
+    (tmp_path / ".dlt-cache").rename(tmp_path / "lost")
+    assert ingest(tmp_path, warehouse)["orders"] == 0
+
+
+@pytest.mark.parametrize(
+    ("row", "header"),
+    [
+        (order(2, "unknown", "2026-01-03"), HEADER),
+        (order(2, "placed", "2026-01-03", amount="-1"), HEADER),
+        (order(2, "placed", "2026-01-03") + ",x", f"{HEADER},surprise"),
+    ],
+    ids=["unknown status", "negative amount", "new column"],
+)
+def test_bad_rows_stop_the_load(tmp_path: Path, warehouse: Path, row: str, header: str) -> None:
+    write_orders(tmp_path, order(1, "placed", "2026-01-02"))
+    ingest(tmp_path, warehouse)
+    write_orders(tmp_path, row, header=header)
+    with pytest.raises(Exception, match="validation error"):
+        ingest(tmp_path, warehouse)
+    assert stored(warehouse) == [(1, "placed")]

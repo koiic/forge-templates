@@ -5,6 +5,12 @@
 !src
 !migrations
 !alembic.ini
+{% if project_type == 'data' %}
+!transform
+!.dagster/dagster.yaml
+transform/target
+transform/logs
+{% endif %}
 {% if is_fullstack %}
 !web
 **/node_modules

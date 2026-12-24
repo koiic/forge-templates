@@ -16,7 +16,7 @@ forge new api my-app
 
 You can also install without a checkout: `uv tool install git+https://github.com/koiic/forge-templates`.
 
-You need [uv](https://docs.astral.sh/uv/) and Git. Every type except `cli` also needs Docker, and `fullstack` needs
+You need [uv](https://docs.astral.sh/uv/) and Git. Every type except `cli` and `data` also needs Docker, and `fullstack` needs
 Node.js 24.15 or newer.
 
 ## Project types
@@ -27,11 +27,12 @@ Node.js 24.15 or newer.
 | `forge new api NAME` | FastAPI, SQLAlchemy, Alembic | `--db postgres\|sqlite`, `--auth jwt\|none` |
 | `forge new rag NAME` | `api` plus Claude, hybrid search, citations, evals, tracing | `--auth jwt\|none` |
 | `forge new fullstack NAME` | `api` plus React, TypeScript, a generated API client, browser tests | `--auth jwt\|none` |
+| `forge new data NAME` | dlt, dbt, DuckDB, Dagster, tested sample pipeline | |
 
 All include uv, Ruff, ty, pytest, Docker, GitHub Actions, Dependabot, Git hooks, a `CLAUDE.md` and
 decision records. `forge new api --help` lists every option.
 
-Planned: `data`, `devops` and `fde`.
+Planned: `devops` and `fde`.
 
 ## Other ways to start
 
@@ -55,6 +56,7 @@ a Git version tag that is newer than the one the project was created from.
 
 - [Add a feature to an API](cookbook/add-an-api-feature.md)
 - [Add a page to a full-stack app](cookbook/add-a-page.md)
+- [Add a source to a data pipeline](cookbook/add-a-data-source.md)
 - [Improve a RAG app](cookbook/improve-a-rag-app.md)
 - [Add a command to a CLI](cookbook/add-a-cli-command.md)
 - [Change or extend the templates](cookbook/extend-the-templates.md)

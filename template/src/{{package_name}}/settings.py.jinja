@@ -10,6 +10,23 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="{{ package_name | upper }}_")
 
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "WARNING"
+{% elif project_type == 'data' %}
+"""Settings, read from environment variables."""
+
+from pathlib import Path
+from typing import Annotated
+
+from pydantic import AfterValidator
+from pydantic_settings import BaseSettings
+
+# dbt runs in another folder, so relative paths would point to the wrong place.
+AbsolutePath = Annotated[Path, AfterValidator(Path.absolute)]
+
+
+class Settings(BaseSettings, validate_default=True):
+    source_dir: AbsolutePath = Path("sample")
+    warehouse_path: AbsolutePath = Path("warehouse.duckdb")
+    transform_dir: AbsolutePath = Path("transform")
 {% else %}
 """Settings, read from environment variables or a local .env file."""
 

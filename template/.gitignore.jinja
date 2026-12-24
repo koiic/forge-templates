@@ -12,6 +12,15 @@ web/openapi.json
 web/test-results/
 web/playwright-report/
 {% endif %}
+{% if project_type == 'data' %}
+*.duckdb
+*.duckdb.wal
+.dlt-cache/
+.dagster/*
+!.dagster/dagster.yaml
+target/
+logs/
+{% endif %}
 *.db
 *.db-shm
 *.db-wal

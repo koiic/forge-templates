@@ -4,7 +4,7 @@
 
 ## Quick start
 
-You need [uv](https://docs.astral.sh/uv/){% if is_fullstack %}, [Node.js](https://nodejs.org) 24.15 or newer, and Docker{% elif is_api %} and Docker{% endif +%}.
+You need [uv](https://docs.astral.sh/uv/){% if is_fullstack %}, [Node.js](https://nodejs.org) 24.15 or newer, and Docker{% elif is_api %} and Docker{% elif project_type == 'data' %}, and Docker for deployment{% endif +%}.
 
 ```bash
 make setup
@@ -20,6 +20,19 @@ To install it as a command on your machine:
 ```bash
 uv tool install .
 ```
+{% elif project_type == 'data' %}
+
+Load the sample data, build the models and test them:
+
+```bash
+make run
+```
+
+```bash
+make show
+```
+
+`make dev` opens Dagster on http://127.0.0.1:3000, which shows every table, its history and its checks.
 {% else %}
 
 ```bash
@@ -69,6 +82,12 @@ Run `make` to see every command, and `make check` before you push.
 {% if project_type == 'cli' %}
 | `src/{{ package_name }}/cli.py` | Commands: parse input, print output |
 | `src/{{ package_name }}/text.py` | Core logic (example, replace it) |
+{% elif project_type == 'data' %}
+| `src/{{ package_name }}/ingest.py` | Loads source data into the `raw` schema |
+| `src/{{ package_name }}/definitions.py` | What Dagster runs, and when |
+| `transform/models/staging/` | SQL that renames and cleans, one model per source table |
+| `transform/models/marts/` | SQL with the business rules, for people and dashboards |
+| `sample/` | Example source files, also used by the tests |
 {% else %}
 | `src/{{ package_name }}/main.py` | Builds the app |
 {% if is_rag %}
@@ -107,6 +126,18 @@ Run `make` to see every command, and `make check` before you push.
 - Email verification, password reset and token revocation are not included. An access token
   works until it expires (`ACCESS_TOKEN_MINUTES`, {{ "12 hours" if is_fullstack else "30" }} by default).
 {% endif %}
+{% endif %}
+{% if project_type == 'data' %}
+
+## Before you deploy
+
+The container runs the pipeline once and exits, so any scheduler can start it. `make up` runs Dagster
+with its own schedule instead (05:00 UTC, set in `definitions.py`).
+
+- Mount a persistent volume at `/data`. It holds the warehouse and the run history. Back it up.
+- Mount the source files at `/source`, or replace them with your own source.
+- Run only one pipeline at a time: DuckDB allows one writer.
+- Add an alert for failed runs, and keep Dagster's web page on a private network.
 {% endif %}
 {% if project_type == 'cli' and publish %}
 

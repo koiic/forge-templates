@@ -1,0 +1,44 @@
+"""Runs the whole job on the sample data, as the schedule does."""
+
+import os
+import subprocess
+from decimal import Decimal
+from pathlib import Path
+
+import duckdb
+import pytest
+
+ROOT = Path(__file__).parents[1]
+
+
+def run_daily(warehouse: Path) -> None:
+    from {{ package_name }}.definitions import defs
+
+    result = defs.resolve_job_def("daily").execute_in_process()
+    assert result.success
+    assert all(check.passed for check in result.get_asset_check_evaluations())
+    assert warehouse.exists()
+
+
+@pytest.fixture
+def warehouse(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    monkeypatch.chdir(ROOT)
+    path = tmp_path / "test.duckdb"
+    monkeypatch.setenv("WAREHOUSE_PATH", str(path))
+    dbt = ["dbt", "parse", "--quiet", "--project-dir", "transform", "--profiles-dir", "transform"]
+    subprocess.run(dbt, check=True, env=os.environ)
+    return path
+
+
+def test_daily_job(warehouse: Path) -> None:
+    run_daily(warehouse)
+    with duckdb.connect(str(warehouse), read_only=True) as connection:
+        rows = connection.sql(
+            "select customer_name, orders, revenue from customer_revenue order by customer_id"
+        ).fetchall()
+    assert rows == [
+        ("Ada Obi", 2, Decimal("200.00")),
+        ("Ben Carter", 1, Decimal("15.25")),
+        ("Chloe Martin", 0, Decimal("0.00")),
+        ("Dana Levi", 0, Decimal("0.00")),
+    ]

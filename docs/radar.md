@@ -31,11 +31,17 @@ Last reviewed: 2026-12-24
 | Styles | Tailwind CSS | CSS Modules | It blocks a content security policy or slows builds |
 | Web packages | npm | pnpm, Bun | Installs become slow, or a project has many web packages |
 | Web tests | Vitest, Playwright | | |
+| Data loading | dlt | Airbyte, Fivetran, plain Python | A managed service costs less than maintaining connectors |
+| Data transformation | dbt Core 1.12 | dbt 2, SQLMesh | dbt 2 can read DuckDB 2 files: tried in December 2026, it could not |
+| Warehouse | DuckDB | Postgres, Snowflake, BigQuery | Several writers, or more data than one machine handles |
+| Pipeline runs | Dagster | Airflow, Prefect | A team already runs another one |
 | Git hooks | prek | pre-commit | It breaks on a hook that pre-commit runs |
 | Templates | Copier | Cookiecutter with Cruft | `copier update` stops being reliable |
 
 ## Changes
 
+- 2026-12-24: added the data tools. dbt 2 is the default for new installs, but its DuckDB driver cannot
+  open DuckDB 2 files, and it downloads drivers when it runs. Staying on 1.12, which is supported.
 - 2026-12-24: added the web tools. Neither openapi-typescript nor Hey API runs on TypeScript 7 yet.
 - 2026-12-24: added the RAG tools.
 - 2026-12-24: first version.

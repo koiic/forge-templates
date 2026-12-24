@@ -1,0 +1,7 @@
+transform:
+  target: warehouse
+  outputs:
+    warehouse:
+      type: duckdb
+      path: "{{ env_var('WAREHOUSE_PATH', '../warehouse.duckdb') }}"
+      schema: main

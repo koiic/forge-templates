@@ -18,6 +18,7 @@ project_type:
     HTTP API: api
     RAG app, an API that answers questions from documents: rag
     Full-stack web app: fullstack
+    Data pipeline: data
 
 is_api:
   type: bool
@@ -47,7 +48,7 @@ project_name:
 description:
   type: str
   help: One-line description
-  default: "{{ {'cli': 'A command-line tool.', 'api': 'An HTTP API.', 'rag': 'Answers questions from documents.', 'fullstack': 'A web app.'}[project_type] }}"
+  default: "{{ {'cli': 'A command-line tool.', 'api': 'An HTTP API.', 'rag': 'Answers questions from documents.', 'fullstack': 'A web app.', 'data': 'A data pipeline.'}[project_type] }}"
   validator: "{% if '\n' in description %}Keep it on one line.{% endif %}"
 
 author_name:
@@ -108,7 +109,7 @@ _exclude:
   - "{% if not is_api %}/tests/test_settings.py{% endif %}"
   - "{% if not is_api %}/migrations{% endif %}"
   - "{% if not is_api %}/alembic.ini{% endif %}"
-  - "{% if not is_api %}/compose.yaml{% endif %}"
+  - "{% if not is_api and project_type != 'data' %}/compose.yaml{% endif %}"
   - "{% if not is_api %}/.env.example{% endif %}"
   - "{% if not is_api %}/docs/decisions/0002-api-structure.md{% endif %}"
   # api with auth only
@@ -133,3 +134,13 @@ _exclude:
   - "{% if not is_fullstack %}/docs/decisions/0004-web.md{% endif %}"
   # fullstack with auth only
   - "{% if auth != 'jwt' %}/web/src/auth{% endif %}"
+  # data only
+  - "{% if project_type != 'data' %}/transform{% endif %}"
+  - "{% if project_type != 'data' %}/sample{% endif %}"
+  - "{% if project_type != 'data' %}/.dagster{% endif %}"
+  - "{% if project_type != 'data' %}/src/*/ingest.py{% endif %}"
+  - "{% if project_type != 'data' %}/src/*/definitions.py{% endif %}"
+  - "{% if project_type != 'data' %}/tests/test_ingest.py{% endif %}"
+  - "{% if project_type != 'data' %}/tests/test_pipeline.py{% endif %}"
+  - "{% if project_type != 'data' %}/docs/decisions/0002-pipeline.md{% endif %}"
+  - "{% if project_type == 'data' %}/src/*/log.py{% endif %}"

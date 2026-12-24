@@ -3,7 +3,7 @@ name = "{{ project_name }}"
 version = "0.1.0"
 description = {{ description | to_json(ensure_ascii=False) }}
 readme = "README.md"
-requires-python = ">=3.14"
+requires-python = ">=3.14{{ ",<3.15" if project_type == "data" }}"
 {% if author_name %}
 authors = [{ name = {{ author_name | to_json(ensure_ascii=False) }} }]
 {% endif %}
@@ -47,6 +47,15 @@ dependencies = [
     "sqlalchemy[asyncio]>=2.1.10",
     "structlog>=26.1.0",
     "uvicorn[standard]>=0.58.0",
+{% elif project_type == 'data' %}
+    "dagster>=1.13.30",
+    "dagster-dbt>=0.29.30",
+    "dagster-webserver>=1.13.30",
+    "dbt-core>=1.12.8,<2",
+    "dbt-duckdb>=1.12.0",
+    "dlt[duckdb]>=1.33.0",
+    "duckdb>=2.0.1",
+    "pydantic-settings>=2.16.4",
 {% else %}
     "pydantic-settings>=2.16.4",
     "structlog>=26.1.0",
@@ -97,7 +106,7 @@ select = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101", "S105", "S106"] # asserts and fake credentials are fine in tests
+"tests/**" = ["S101", "S105", "S106"{{ ', "S603"' if project_type == "data" }}] # asserts and fake credentials are fine in tests
 {% if is_rag %}
 "evals/**" = ["S101"]
 {% endif %}

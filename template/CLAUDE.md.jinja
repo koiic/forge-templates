@@ -7,6 +7,12 @@
 {% if project_type == 'cli' %}
 - Keep logic out of `cli.py`: commands parse input, call a plain function and print the result.
 - Results go to stdout, logs and errors to stderr. Failures exit non-zero with a clear message.
+{% elif project_type == 'data' %}
+- `ingest.py` copies data without changing it. Business rules belong in `transform/models/marts/`.
+- Staging models rename and clean one source table each. Marts read from staging, never from `raw`.
+- Every model has a description, and `unique` and `not_null` tests on its key. Give logic a dbt unit test.
+- A second run must change nothing. Tests cover this, so keep them for every new source.
+- Use `Decimal` for money and time zones for timestamps.
 {% else %}
 - One package per feature, shaped like `{{ 'documents' if is_rag else 'notes' }}/`: `models`, `schemas`, `service`, `router`.
   Routers handle HTTP only. Services hold the logic and commit the transaction.

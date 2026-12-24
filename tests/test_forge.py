@@ -33,7 +33,8 @@ def test_renders_cleanly(args: list[str], tmp_path: Path) -> None:
     project = forge_new(args, tmp_path)
     for path in project.rglob("*"):
         assert path.suffix != ".jinja"
-        if path.is_file() and ".github" not in path.parts:
+        # GitHub workflows and dbt models have their own {{ }} placeholders.
+        if path.is_file() and not {".github", "transform"} & set(path.parts):
             assert not re.search(r"\{%|\{\{|package_name|project_name: \{", path.read_text()), path
         if path.suffix == ".py":
             compile(path.read_text(), path, "exec")
@@ -86,6 +87,13 @@ def test_fullstack_adds_a_web_app(tmp_path: Path) -> None:
     assert {"web/src/auth/AuthPage.tsx", "web/src/App.tsx", "src/my_app/web.py"} <= web - api
     assert api <= web
     assert not any("auth" in path for path in no_auth)
+
+
+def test_data_has_no_api(tmp_path: Path) -> None:
+    data = files(forge_new(["data"], tmp_path / "a"))
+    cli = files(forge_new(["cli"], tmp_path / "b"))
+    assert {"transform/dbt_project.yml", ".dagster/dagster.yaml", "compose.yaml"} <= data - cli
+    assert not any("notes" in path or "migrations" in path or "cli" in path for path in data)
 
 
 def test_awkward_description(tmp_path: Path) -> None:

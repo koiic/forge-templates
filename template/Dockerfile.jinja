@@ -45,10 +45,21 @@ RUN install --directory --owner app /data
 {% endif %}
 {% endif %}
 ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1
+{% if project_type == 'data' %}
+COPY --chown=app transform ./transform
+COPY --chown=app .dagster/dagster.yaml /data/dagster/
+RUN install --directory --owner app /data /data/dagster && chown app /app
+ENV DAGSTER_HOME=/data/dagster SOURCE_DIR=/source WAREHOUSE_PATH=/data/warehouse.duckdb
+{% endif %}
 USER app
 {% if is_api %}
 EXPOSE 8000
 CMD ["uvicorn", "{{ package_name }}.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]
+{% elif project_type == 'data' %}
+# Dagster reads the models from a manifest, so prepare it once here.
+RUN dbt parse --project-dir transform --profiles-dir transform
+VOLUME /data
+CMD ["dagster", "job", "execute", "--module-name", "{{ package_name }}.definitions", "--job", "daily"]
 {% else %}
 ENTRYPOINT ["{{ project_name }}"]
 {% endif %}

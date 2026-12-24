@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup format check test{% if is_api %} dev migrate migration up down{% endif %}{% if is_fullstack %} dev-api dev-web client e2e{% endif %}{% if is_rag %} eval eval-answers traces{% endif +%}
+.PHONY: help setup format check test{% if is_api %} dev migrate migration up down{% endif %}{% if is_fullstack %} dev-api dev-web client e2e{% endif %}{% if is_rag %} eval eval-answers traces{% endif %}{% if project_type == 'data' %} manifest run dev show up down{% endif +%}
 {% if is_api %}
 
 # To run several projects at once: make dev PORT=8001{{ " WEB_PORT=5174" if is_fullstack }}
@@ -7,6 +7,14 @@ export PORT ?= 8000
 {% if is_fullstack %}
 export WEB_PORT ?= 5173
 {% endif %}
+{% endif %}
+{% if project_type == 'data' %}
+
+export DAGSTER_HOME := $(CURDIR)/.dagster
+# To run several projects at once: make dev PORT=3001
+export PORT ?= 3000
+DBT = --project-dir transform --profiles-dir transform
+export WAREHOUSE_PATH ?= $(CURDIR)/warehouse.duckdb
 {% endif %}
 
 help: ## Show this help
@@ -102,4 +110,24 @@ eval-answers: ## Measure answer quality (calls Claude, costs money)
 
 traces: ## Start a local trace viewer on http://127.0.0.1:16686
 	docker compose up --detach jaeger
+{% endif %}
+{% if project_type == 'data' %}
+
+manifest:
+	uv run dbt parse --quiet $(DBT)
+
+run: manifest ## Run the whole pipeline once
+	uv run dagster job execute --module-name {{ package_name }}.definitions --job daily
+
+show: ## Print a model's rows: make show m=customer_revenue
+	uv run dbt show --quiet $(DBT) --select $(or $(m),customer_revenue)
+
+dev: ## Open Dagster locally, with auto-reload of dbt models
+	uv run dagster dev --module-name {{ package_name }}.definitions --port $(PORT)
+
+up: ## Run Dagster and its schedule in Docker
+	docker compose up --build --wait
+
+down: ## Stop the Docker stack (keeps data)
+	docker compose down
 {% endif %}

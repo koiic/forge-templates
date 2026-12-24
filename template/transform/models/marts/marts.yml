@@ -1,0 +1,28 @@
+models:
+  - name: customer_revenue
+    description: One row per customer, with revenue from completed orders only.
+    columns:
+      - name: customer_id
+        data_tests: [unique, not_null]
+      - name: revenue
+        description: Sum of completed orders. Zero for customers without one.
+        data_tests: [not_null]
+
+unit_tests:
+  - name: only_completed_orders_count_as_revenue
+    model: customer_revenue
+    given:
+      - input: ref('stg_customers')
+        rows:
+          - { customer_id: 1, customer_name: Ada }
+          - { customer_id: 2, customer_name: Ben }
+      - input: ref('stg_orders')
+        rows:
+          - { order_id: 1, customer_id: 1, status: completed, amount: 10.50 }
+          - { order_id: 2, customer_id: 1, status: completed, amount: 4.50 }
+          - { order_id: 3, customer_id: 1, status: cancelled, amount: 99.00 }
+          - { order_id: 4, customer_id: 2, status: placed, amount: 99.00 }
+    expect:
+      rows:
+        - { customer_id: 1, orders: 2, revenue: 15.00 }
+        - { customer_id: 2, orders: 0, revenue: 0.00 }

@@ -1,0 +1,25 @@
+sources:
+  - name: raw
+    description: Loaded unchanged from the source system by ingest.py.
+    tables:
+      - name: customers
+      - name: orders
+
+models:
+  - name: stg_customers
+    description: One row per customer.
+    columns:
+      - name: customer_id
+        data_tests: [unique, not_null]
+  - name: stg_orders
+    description: One row per order, in any status.
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+      - name: customer_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_customers')
+                field: customer_id

@@ -1,0 +1,6 @@
+# Dagster keeps its run history in this folder. Only this file belongs in Git.
+telemetry:
+  enabled: false
+concurrency:
+  runs:
+    max_concurrent_runs: 1 # DuckDB allows one writer at a time.

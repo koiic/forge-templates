@@ -1,3 +1,41 @@
+{% if project_type == 'data' %}
+# Dagster with its schedule. Its web page has no sign-in, so it is only reachable from this machine.
+x-app: &app
+  build: .
+  volumes:
+    - data:/data
+    - ./sample:/source:ro
+
+services:
+  webserver:
+    <<: *app
+    command: [dagster-webserver, --host, 0.0.0.0, --port, "3000", --module-name, {{ package_name }}.definitions]
+    ports:
+      - "127.0.0.1:${PORT:-3000}:3000"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen("http://127.0.0.1:3000/server_info")
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  daemon:
+    <<: *app
+    command: [dagster-daemon, run, --module-name, {{ package_name }}.definitions]
+    depends_on:
+      webserver: { condition: service_healthy } # It creates the run history that both use.
+    healthcheck:
+      test: [CMD, dagster-daemon, liveness-check]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+
+volumes:
+  data:
+{% else %}
 # For local use. The database password here is not a secret.
 x-app: &app
   build: .
@@ -67,3 +105,4 @@ services:
 
 volumes:
   data:
+{% endif %}

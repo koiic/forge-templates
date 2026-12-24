@@ -187,6 +187,18 @@ def new_fullstack(
     create("fullstack", name, description, into, git, install, auth=auth.value)
 
 
+@new.command("data")
+def new_data(
+    name: Name,
+    description: Description = None,
+    into: Into = Path(),
+    git: Git = True,
+    install: Install = True,
+) -> None:
+    """A data pipeline: dlt, dbt and DuckDB, run by Dagster."""
+    create("data", name, description, into, git, install)
+
+
 @app.command()
 def update(
     project: Annotated[Path, typer.Argument(help="Project to update.", file_okay=False)] = Path(),

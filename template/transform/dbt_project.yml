@@ -1,0 +1,14 @@
+name: transform
+profile: transform
+model-paths: [models]
+test-paths: [tests]
+
+flags:
+  send_anonymous_usage_stats: false
+
+models:
+  transform:
+    staging:
+      +materialized: view
+    marts:
+      +materialized: table

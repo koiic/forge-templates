@@ -1,0 +1,37 @@
+import pytest
+from pydantic import ValidationError
+
+{% if auth == 'jwt' %}
+from {{ package_name }}.settings import EXAMPLE_SECRET_KEY, Settings
+
+
+def test_example_secret_only_works_locally() -> None:
+    values = {"database_url": "unused", "secret_key": EXAMPLE_SECRET_KEY}
+    assert Settings.model_validate(values | {"environment": "local"})
+    with pytest.raises(ValidationError, match="SECRET_KEY"):
+        Settings.model_validate(values | {"environment": "production"})
+{% else %}
+from {{ package_name }}.settings import Settings
+
+
+def test_unknown_log_level_is_rejected() -> None:
+    with pytest.raises(ValidationError, match="log_level"):
+        Settings.model_validate({"database_url": "unused", "log_level": "LOUD"})
+{% endif %}
+
+
+def test_database_url_is_hidden() -> None:
+{% if auth == 'jwt' %}
+    settings = Settings.model_validate(
+        {"database_url": "db://user:hunter2@host", "secret_key": "s" * 32}
+    )
+{% else %}
+    settings = Settings.model_validate({"database_url": "db://user:hunter2@host"})
+{% endif %}
+    assert "hunter2" not in repr(settings)
+
+
+def test_validation_errors_do_not_leak_values() -> None:
+    with pytest.raises(ValidationError) as caught:
+        Settings.model_validate({"database_url": ["hunter2"]})
+    assert "hunter2" not in str(caught.value)

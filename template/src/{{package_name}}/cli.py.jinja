@@ -1,0 +1,62 @@
+"""Command-line interface: parse input, call the core logic, print the result.
+
+Results go to stdout; logs and errors go to stderr, so output can be piped safely.
+"""
+
+import json
+import sys
+from dataclasses import asdict
+from importlib.metadata import version
+from pathlib import Path
+from typing import Annotated
+
+import structlog
+import typer
+
+from .log import configure_logging
+from .settings import Settings
+from .text import count_text
+
+app = typer.Typer(no_args_is_help=True)
+log = structlog.get_logger(__name__)
+
+
+def print_version(requested: bool) -> None:
+    if requested:
+        typer.echo(version("{{ project_name }}"))
+        raise typer.Exit
+
+
+@app.callback(help={{ description | to_json(ensure_ascii=False) }})
+def root(
+    verbose: Annotated[bool, typer.Option("--verbose", "-v", help="Show debug logs.")] = False,
+    _version: Annotated[
+        bool,
+        typer.Option("--version", callback=print_version, is_eager=True, help="Show the version."),
+    ] = False,
+) -> None:
+    configure_logging("DEBUG" if verbose else Settings().log_level)
+
+
+@app.command()
+def count(
+    source: Annotated[Path, typer.Argument(help="Text file to read, or - for stdin.")],
+    as_json: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
+) -> None:
+    """Count the lines, words and characters in a text file."""
+    log.debug("reading", source=str(source))
+    try:
+        data = sys.stdin.buffer.read() if str(source) == "-" else source.read_bytes()
+        stats = count_text(data.decode())
+    except OSError as error:
+        typer.echo(f"Cannot read {source}: {error.strerror}", err=True)
+        raise typer.Exit(1) from error
+    except UnicodeDecodeError as error:
+        typer.echo(f"Cannot read {source}: it is not UTF-8 text", err=True)
+        raise typer.Exit(1) from error
+
+    if as_json:
+        typer.echo(json.dumps(asdict(stats)))
+    else:
+        for name, value in asdict(stats).items():
+            typer.echo(f"{name:<10} {value}")

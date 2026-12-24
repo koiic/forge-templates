@@ -1,0 +1,49 @@
+from collections.abc import Sequence
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, Query
+
+{% if auth == 'jwt' %}
+from ..auth.dependencies import CurrentUser
+{% endif %}
+from ..db import SessionDep
+from . import service
+from .models import Note
+from .schemas import NoteIn, NoteOut
+
+{% set user = ', user: CurrentUser' if auth == 'jwt' else '' %}
+{% set uid = ', user.id' if auth == 'jwt' else '' %}
+router = APIRouter(prefix="/notes", tags=["notes"])
+
+
+@router.get("", response_model=list[NoteOut])
+async def list_notes(
+    session: SessionDep,
+{% if auth == 'jwt' %}
+    user: CurrentUser,
+{% endif %}
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    offset: Annotated[int, Query(ge=0, le=1_000_000)] = 0,
+) -> Sequence[Note]:
+    return await service.list_notes(session{{ uid }}, limit=limit, offset=offset)
+
+
+@router.post("", response_model=NoteOut, status_code=201)
+async def create_note(session: SessionDep{{ user }}, data: NoteIn) -> Note:
+    return await service.create_note(session{{ uid }}, data)
+
+
+@router.get("/{note_id}", response_model=NoteOut)
+async def get_note(session: SessionDep{{ user }}, note_id: UUID) -> Note:
+    return await service.get_note(session{{ uid }}, note_id)
+
+
+@router.put("/{note_id}", response_model=NoteOut)
+async def replace_note(session: SessionDep{{ user }}, note_id: UUID, data: NoteIn) -> Note:
+    return await service.replace_note(session{{ uid }}, note_id, data)
+
+
+@router.delete("/{note_id}", status_code=204)
+async def delete_note(session: SessionDep{{ user }}, note_id: UUID) -> None:
+    await service.delete_note(session{{ uid }}, note_id)

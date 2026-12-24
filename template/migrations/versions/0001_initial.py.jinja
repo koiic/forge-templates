@@ -1,0 +1,50 @@
+"""Initial tables"""
+
+import sqlalchemy as sa
+from alembic import op
+
+revision = "0001"
+down_revision = None
+branch_labels = None
+depends_on = None
+{% set ts = 'sa.DateTime(timezone=True)' if db == 'postgres' else 'sa.DateTime()' %}
+
+
+def upgrade() -> None:
+{% if auth == 'jwt' %}
+    op.create_table(
+        "users",
+        sa.Column("id", sa.Uuid(), nullable=False),
+        sa.Column("email", sa.String(254), nullable=False),
+        sa.Column("password_hash", sa.String(255), nullable=False),
+        sa.Column("created_at", {{ ts }}, nullable=False),
+        sa.PrimaryKeyConstraint("id", name="pk_users"),
+        sa.UniqueConstraint("email", name="uq_users_email"),
+    )
+{% endif %}
+    op.create_table(
+        "notes",
+        sa.Column("id", sa.Uuid(), nullable=False),
+{% if auth == 'jwt' %}
+        sa.Column("owner_id", sa.Uuid(), nullable=False),
+{% endif %}
+        sa.Column("title", sa.String(200), nullable=False),
+        sa.Column("body", sa.Text(), nullable=False),
+        sa.Column("created_at", {{ ts }}, nullable=False),
+        sa.PrimaryKeyConstraint("id", name="pk_notes"),
+{% if auth == 'jwt' %}
+        sa.ForeignKeyConstraint(
+            ["owner_id"], ["users.id"], name="fk_notes_owner_id_users", ondelete="CASCADE"
+        ),
+{% endif %}
+    )
+{% if auth == 'jwt' %}
+    op.create_index("ix_notes_owner_id", "notes", ["owner_id"])
+{% endif %}
+
+
+def downgrade() -> None:
+    op.drop_table("notes")
+{% if auth == 'jwt' %}
+    op.drop_table("users")
+{% endif %}

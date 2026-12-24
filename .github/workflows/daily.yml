@@ -1,0 +1,85 @@
+# Checks the templates against today's ecosystem and proposes version updates.
+name: Daily
+
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily
+
+env:
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  # Generated projects resolve the newest dependencies, so this catches breaking releases.
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv sync --locked
+      - name: Set the identity that generated projects commit with
+        run: |
+          git config --global user.name ci
+          git config --global user.email ci@example.com
+      - run: make verify
+      - name: Open an issue, unless one is already open
+        if: failure()
+        run: |
+          title="Daily check failed"
+          open=$(gh issue list --state open --search "$title in:title" --json number --jq length)
+          if [ "$open" = 0 ]; then
+            gh issue create --title "$title" --body \
+              "A template no longer passes its checks: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          fi
+
+  bump:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv sync --locked
+      - name: Raise pinned versions
+        id: bump
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          uv run scripts/bump.py > "$RUNNER_TEMP/changes.md"
+          cat "$RUNNER_TEMP/changes.md" >> "$GITHUB_STEP_SUMMARY"
+          if ! git diff --quiet; then echo "changed=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Set the identity for commits
+        if: steps.bump.outputs.changed
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      - run: make check verify
+        if: steps.bump.outputs.changed
+      - name: Open or refresh the pull request
+        if: steps.bump.outputs.changed
+        run: |
+          git switch --create bump-versions
+          git commit --all --message "Raise pinned template versions"
+          git push --force origin bump-versions
+          printf '\nAll variants passed `make verify` with these versions.\n' >> "$RUNNER_TEMP/changes.md"
+          if [ "$(gh pr list --head bump-versions --json number --jq length)" = 0 ]; then
+            gh pr create --title "Raise pinned template versions" --body-file "$RUNNER_TEMP/changes.md"
+          else
+            gh pr edit bump-versions --body-file "$RUNNER_TEMP/changes.md"
+          fi

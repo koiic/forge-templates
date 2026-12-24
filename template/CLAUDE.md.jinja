@@ -1,0 +1,21 @@
+# {{ project_name }}
+
+{{ description }}
+
+- `make check` must pass before a change is done. `make format` fixes style.
+- Add dependencies with `uv add` (`uv add --dev` for tooling). Never edit `uv.lock` by hand.
+{% if project_type == 'cli' %}
+- Keep logic out of `cli.py`: commands parse input, call a plain function and print the result.
+- Results go to stdout, logs and errors to stderr. Failures exit non-zero with a clear message.
+{% else %}
+- One package per feature, shaped like `notes/`: `models`, `schemas`, `service`, `router`.
+  Routers handle HTTP only. Services hold the logic and commit the transaction.
+- Services raise errors from `errors.py`, never `HTTPException`.
+- After changing a model, run `make migration m="..."` and read the result. A test fails if
+  models and migrations disagree. Import new models in `migrations/env.py`.
+{% if auth == 'jwt' %}
+- Every query on user data filters by owner. Return 404, not 403, for another user's record.
+{% endif %}
+- Tests go through HTTP against a real database. Do not mock the database.
+{% endif %}
+- Record choices that are hard to reverse in `docs/decisions/`.

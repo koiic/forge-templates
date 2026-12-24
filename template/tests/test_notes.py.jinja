@@ -1,0 +1,63 @@
+from datetime import datetime
+from uuid import uuid4
+
+import pytest
+from fastapi.testclient import TestClient
+
+{% set user = ', alice: dict[str, str]' if auth == 'jwt' else '' %}
+{% set h = ', headers=alice' if auth == 'jwt' else '' %}
+
+def test_note_lifecycle(client: TestClient{{ user }}) -> None:
+    created = client.post("/notes", json={"title": " Buy milk "}{{ h }})
+    assert created.status_code == 201
+    note = created.json()
+    assert (note["title"], note["body"]) == ("Buy milk", "")
+    assert datetime.fromisoformat(note["created_at"]).tzinfo is not None
+
+    url = f"/notes/{note['id']}"
+    assert client.get(url{{ h }}).json() == note
+
+    changed = client.put(url, json={"title": "Buy oats", "body": "2 packs"}{{ h }})
+    assert changed.json() == note | {"title": "Buy oats", "body": "2 packs"}
+    assert client.get(url{{ h }}).json() == changed.json()
+
+    assert client.delete(url{{ h }}).status_code == 204
+    assert client.get(url{{ h }}).status_code == 404
+
+
+def test_list_is_newest_first_and_paged(client: TestClient{{ user }}) -> None:
+    for title in ("one", "two", "three"):
+        client.post("/notes", json={"title": title}{{ h }})
+    page = client.get("/notes", params={"limit": 2, "offset": 1}{{ h }})
+    assert [note["title"] for note in page.json()] == ["two", "one"]
+
+
+@pytest.mark.parametrize("title", ["", "   ", "x" * 201, "nul\x00"])
+def test_invalid_title_is_rejected(client: TestClient{{ user }}, title: str) -> None:
+    assert client.post("/notes", json={"title": title}{{ h }}).status_code == 422
+
+
+@pytest.mark.parametrize("method", ["GET", "PUT", "DELETE"])
+def test_unknown_note_is_not_found(client: TestClient{{ user }}, method: str) -> None:
+    body = {"title": "x"} if method == "PUT" else None
+    response = client.request(method, f"/notes/{uuid4()}", json=body{{ h }})
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Note not found"}
+{% if auth == 'jwt' %}
+
+
+def test_notes_need_a_signed_in_user(client: TestClient) -> None:
+    assert client.get("/notes").status_code == 401
+    assert client.post("/notes", json={"title": "x"}).status_code == 401
+
+
+def test_other_users_cannot_reach_a_note(
+    client: TestClient, alice: dict[str, str], bob: dict[str, str]
+) -> None:
+    url = f"/notes/{client.post('/notes', json={'title': 'private'}, headers=alice).json()['id']}"
+    assert client.get("/notes", headers=bob).json() == []
+    assert client.get(url, headers=bob).status_code == 404
+    assert client.put(url, json={"title": "stolen"}, headers=bob).status_code == 404
+    assert client.delete(url, headers=bob).status_code == 404
+    assert client.get(url, headers=alice).json()["title"] == "private"
+{% endif %}

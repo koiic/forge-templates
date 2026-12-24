@@ -1,0 +1,94 @@
+[project]
+name = "{{ project_name }}"
+version = "0.1.0"
+description = {{ description | to_json(ensure_ascii=False) }}
+readme = "README.md"
+requires-python = ">=3.14"
+{% if author_name %}
+authors = [{ name = {{ author_name | to_json(ensure_ascii=False) }} }]
+{% endif %}
+dependencies = [
+{% if project_type == 'api' %}
+{% if db == 'sqlite' %}
+    "aiosqlite>=0.22.1",
+{% endif %}
+    "alembic>=1.20.1",
+    "fastapi>=0.168.4",
+{% if db == 'postgres' %}
+    "psycopg[binary]>=3.3.11",
+{% endif %}
+{% if auth == 'jwt' %}
+    "pwdlib[argon2]>=0.4.2",
+    "pydantic[email]>=2.14.4",
+{% endif %}
+    "pydantic-settings>=2.16.4",
+{% if auth == 'jwt' %}
+    "pyjwt>=2.15.1",
+    "python-multipart>=0.0.20",
+{% endif %}
+    "sqlalchemy[asyncio]>=2.1.10",
+    "structlog>=26.1.0",
+    "uvicorn[standard]>=0.58.0",
+{% else %}
+    "pydantic-settings>=2.16.4",
+    "structlog>=26.1.0",
+    "typer>=0.29.5",
+{% endif %}
+]
+{% if project_type == 'cli' %}
+
+[project.scripts]
+{{ project_name }} = "{{ package_name }}.cli:app"
+{% endif %}
+
+[dependency-groups]
+dev = [
+{% if project_type == 'api' %}
+    "httpx2>=2.18.2",
+{% endif %}
+    "prek>=0.6.2",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.8",
+{% if project_type == 'api' and db == 'postgres' %}
+    "testcontainers>=4.16.0",
+{% endif %}
+    "ty>=1.5.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.14.0,<0.15"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = [
+    "E", "W", "F", # pycodestyle, pyflakes
+    "I",           # import order
+    "UP",          # modern syntax
+    "B",           # likely bugs
+    "S",           # security
+    "ASYNC",       # blocking calls in async code
+    "DTZ",         # naive datetimes
+    "SIM", "RET", "PT", "RUF",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106"] # asserts and fake credentials are fine in tests
+
+[tool.pytest]
+testpaths = ["tests"]
+strict = true
+addopts = ["--cov", "--cov-report=term-missing:skip-covered"]
+
+[tool.coverage.run]
+source = ["{{ package_name }}"]
+branch = true
+{% if project_type == 'api' %}
+concurrency = ["thread", "greenlet"]
+{% endif %}
+
+[tool.coverage.report]
+fail_under = 85

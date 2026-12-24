@@ -1,0 +1,32 @@
+import pytest
+from fastapi.testclient import TestClient
+
+from {{ package_name }}.main import create_app
+from {{ package_name }}.settings import Settings
+
+
+@pytest.mark.parametrize("path", ["/health/live", "/health/ready"])
+def test_health(client: TestClient, path: str) -> None:
+    assert client.get(path).status_code == 200
+
+
+def test_not_ready_without_a_database(settings: Settings) -> None:
+{% if db == 'postgres' %}
+    url = "postgresql+psycopg://app:app@127.0.0.1:1/app"
+{% else %}
+    url = "sqlite+aiosqlite:////missing-directory/app.db"
+{% endif %}
+    broken = settings.model_copy(update={"database_url": url})
+    with TestClient(create_app(broken)) as client:
+        assert client.get("/health/live").status_code == 200
+        assert client.get("/health/ready").status_code == 503
+
+
+def test_request_id_is_reused(client: TestClient) -> None:
+    response = client.get("/health/live", headers={"X-Request-ID": "abc-123"})
+    assert response.headers["x-request-id"] == "abc-123"
+
+
+def test_unsafe_request_id_is_replaced(client: TestClient) -> None:
+    response = client.get("/health/live", headers={"X-Request-ID": 'x" injected="1'})
+    assert len(response.headers["x-request-id"]) == 32

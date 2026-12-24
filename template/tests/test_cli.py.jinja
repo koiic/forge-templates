@@ -1,0 +1,57 @@
+import json
+from pathlib import Path
+
+import pytest
+from typer.testing import CliRunner
+
+from {{ package_name }}.cli import app
+from {{ package_name }}.text import TextStats, count_text
+
+runner = CliRunner()
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("", TextStats(lines=0, words=0, characters=0)),
+        ("one two\nthree\n", TextStats(lines=2, words=3, characters=14)),
+        ("café", TextStats(lines=1, words=1, characters=4)),
+    ],
+)
+def test_count_text(text: str, expected: TextStats) -> None:
+    assert count_text(text) == expected
+
+
+def test_count_file(tmp_path: Path) -> None:
+    file = tmp_path / "a.txt"
+    file.write_text("one two\n")
+    result = runner.invoke(app, ["count", str(file)])
+    assert result.exit_code == 0
+    assert result.stdout.split() == ["lines", "1", "words", "2", "characters", "8"]
+
+
+def test_json_output_stays_clean_with_verbose_logs() -> None:
+    result = runner.invoke(app, ["--verbose", "count", "-", "--json"], input="hi\n")
+    assert json.loads(result.stdout) == {"lines": 1, "words": 1, "characters": 3}
+    assert "reading" in result.stderr
+
+
+def test_missing_file_fails_with_a_clear_message(tmp_path: Path) -> None:
+    result = runner.invoke(app, ["count", str(tmp_path / "missing.txt")])
+    assert result.exit_code == 1
+    assert "No such file" in result.stderr
+    assert result.stdout == ""
+
+
+def test_binary_file_fails_with_a_clear_message(tmp_path: Path) -> None:
+    file = tmp_path / "a.bin"
+    file.write_bytes(b"\xff\xfe")
+    result = runner.invoke(app, ["count", str(file)])
+    assert result.exit_code == 1
+    assert "not UTF-8" in result.stderr
+
+
+def test_version() -> None:
+    result = runner.invoke(app, ["--version"])
+    assert result.exit_code == 0
+    assert result.stdout.strip() == "0.1.0"

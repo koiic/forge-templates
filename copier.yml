@@ -1,0 +1,94 @@
+# One Copier template for every project type.
+#
+# `template/` holds the shared base plus the files of every type. The `_exclude`
+# list below is the single place that says which files belong to which type.
+_min_copier_version: "9.10.0"
+_subdirectory: template
+_answers_file: .copier-answers.yml
+_envops:
+  trim_blocks: true
+  lstrip_blocks: true
+  keep_trailing_newline: true
+
+project_type:
+  type: str
+  help: What are you building?
+  choices:
+    Command-line tool: cli
+    HTTP API: api
+
+project_name:
+  type: str
+  help: Project name (lowercase, words separated by hyphens)
+  validator: >-
+    {% if not (project_name | regex_search('^[a-z][a-z0-9]*(-[a-z0-9]+)*$')) %}
+    Use lowercase letters, digits and single hyphens, starting with a letter.
+    {% elif project_name | length > 40 %}
+    Use at most 40 characters.
+    {% endif %}
+
+description:
+  type: str
+  help: One-line description
+  default: "{{ 'A command-line tool.' if project_type == 'cli' else 'An HTTP API.' }}"
+  validator: "{% if '\n' in description %}Keep it on one line.{% endif %}"
+
+author_name:
+  type: str
+  help: Author name (optional)
+  default: ""
+
+publish:
+  type: bool
+  help: Add a workflow that publishes to PyPI when you push a version tag?
+  default: false
+  when: "{{ project_type == 'cli' }}"
+
+db:
+  type: str
+  help: Database
+  choices: [postgres, sqlite]
+  default: postgres
+  when: "{{ project_type == 'api' }}"
+
+auth:
+  type: str
+  help: Authentication
+  choices:
+    Email and password with JWT access tokens: jwt
+    None: none
+  default: jwt
+  when: "{{ project_type == 'api' }}"
+
+package_name:
+  type: str
+  default: "{{ project_name | replace('-', '_') }}"
+  when: false
+
+_exclude:
+  # cli only
+  - "{% if project_type != 'cli' %}/src/*/cli.py{% endif %}"
+  - "{% if project_type != 'cli' %}/src/*/__main__.py{% endif %}"
+  - "{% if project_type != 'cli' %}/src/*/text.py{% endif %}"
+  - "{% if project_type != 'cli' %}/tests/test_cli.py{% endif %}"
+  - "{% if project_type != 'cli' or not publish %}/.github/workflows/publish.yml{% endif %}"
+  # api only
+  - "{% if project_type != 'api' %}/src/*/main.py{% endif %}"
+  - "{% if project_type != 'api' %}/src/*/db.py{% endif %}"
+  - "{% if project_type != 'api' %}/src/*/errors.py{% endif %}"
+  - "{% if project_type != 'api' %}/src/*/health.py{% endif %}"
+  - "{% if project_type != 'api' %}/src/*/middleware.py{% endif %}"
+  - "{% if project_type != 'api' %}/src/*/notes{% endif %}"
+  - "{% if project_type != 'api' %}/tests/conftest.py{% endif %}"
+  - "{% if project_type != 'api' %}/tests/test_app.py{% endif %}"
+  - "{% if project_type != 'api' %}/tests/test_migrations.py{% endif %}"
+  - "{% if project_type != 'api' %}/tests/test_notes.py{% endif %}"
+  - "{% if project_type != 'api' %}/tests/test_settings.py{% endif %}"
+  - "{% if project_type != 'api' %}/migrations{% endif %}"
+  - "{% if project_type != 'api' %}/alembic.ini{% endif %}"
+  - "{% if project_type != 'api' %}/compose.yaml{% endif %}"
+  - "{% if project_type != 'api' %}/.env.example{% endif %}"
+  - "{% if project_type != 'api' %}/docs/decisions/0002-api-structure.md{% endif %}"
+  # api with auth only
+  - "{% if project_type != 'api' or auth != 'jwt' %}/src/*/auth{% endif %}"
+  - "{% if project_type != 'api' or auth != 'jwt' %}/tests/test_auth.py{% endif %}"

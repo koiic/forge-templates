@@ -1,0 +1,55 @@
+"""Note logic. {% if auth == 'jwt' %}Every query is limited to the owner's notes.{% else %}It knows nothing about HTTP.{% endif %}"""
+
+from collections.abc import Sequence
+from uuid import UUID
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from ..errors import NotFoundError
+from .models import Note
+from .schemas import NoteIn
+
+{% set owner = 'owner_id: UUID, ' if auth == 'jwt' else '' %}
+{% set pass_owner = 'owner_id, ' if auth == 'jwt' else '' %}
+
+{% if auth == 'jwt' %}
+async def list_notes(
+    session: AsyncSession, owner_id: UUID, *, limit: int, offset: int
+) -> Sequence[Note]:
+{% else %}
+async def list_notes(session: AsyncSession, *, limit: int, offset: int) -> Sequence[Note]:
+{% endif %}
+    query = select(Note){% if auth == 'jwt' %}.where(Note.owner_id == owner_id){% endif %}.order_by(Note.id.desc())
+    return (await session.scalars(query.limit(limit).offset(offset))).all()
+
+
+async def get_note(session: AsyncSession, {{ owner }}note_id: UUID) -> Note:
+{% if auth == 'jwt' %}
+    note = await session.scalar(select(Note).where(Note.id == note_id, Note.owner_id == owner_id))
+{% else %}
+    note = await session.get(Note, note_id)
+{% endif %}
+    if note is None:
+        raise NotFoundError("Note not found")
+    return note
+
+
+async def create_note(session: AsyncSession, {{ owner }}data: NoteIn) -> Note:
+    note = Note({% if auth == 'jwt' %}owner_id=owner_id, {% endif %}**data.model_dump())
+    session.add(note)
+    await session.commit()
+    return note
+
+
+async def replace_note(session: AsyncSession, {{ owner }}note_id: UUID, data: NoteIn) -> Note:
+    note = await get_note(session, {{ pass_owner }}note_id)
+    note.title = data.title
+    note.body = data.body
+    await session.commit()
+    return note
+
+
+async def delete_note(session: AsyncSession, {{ owner }}note_id: UUID) -> None:
+    await session.delete(await get_note(session, {{ pass_owner }}note_id))
+    await session.commit()

@@ -1,0 +1,40 @@
+[project]
+name = "forge-templates"
+version = "0.1.0"
+description = "Start production-ready Python projects from one maintained template."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = ["copier>=9.19.2", "pyyaml>=6.0.3", "typer>=0.29.5"]
+
+[project.scripts]
+forge = "forge.cli:app"
+
+[dependency-groups]
+dev = ["packaging>=25.0", "pytest>=9.2.0", "pytest-xdist>=3.8", "ruff>=0.17.8", "ty>=1.5.0"]
+
+[build-system]
+requires = ["uv_build>=0.14.0,<0.15"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "forge"
+
+[tool.ruff]
+line-length = 100
+extend-exclude = ["template"]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "UP", "B", "SIM", "RET", "PT", "RUF"]
+
+[tool.ty.environment]
+root = ["src", "scripts"]
+
+[tool.ty.src]
+exclude = ["template"]
+
+[tool.pytest]
+testpaths = ["tests"]
+pythonpath = ["scripts"]
+strict = true
+markers = ["e2e: generates real projects and runs their own checks (needs network and Docker)"]
+addopts = ["-m", "not e2e"]

@@ -1,0 +1,55 @@
+{% if project_type == 'cli' %}
+"""Settings, read from {{ package_name | upper }}_* environment variables."""
+
+from typing import Literal
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="{{ package_name | upper }}_")
+
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "WARNING"
+{% else %}
+"""Settings, read from environment variables or a local .env file."""
+
+{% if auth == 'jwt' %}
+from typing import Literal, Self
+
+from pydantic import Field, SecretStr, model_validator
+{% else %}
+from typing import Literal
+
+from pydantic import Field
+{% endif %}
+from pydantic_settings import BaseSettings, SettingsConfigDict
+{% if auth == 'jwt' %}
+
+EXAMPLE_SECRET_KEY = "local-development-only-change-me-before-deploying"  # noqa: S105
+{% endif %}
+
+
+class Settings(BaseSettings):
+    # Validation errors end up in logs, so they must not include the values.
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
+
+    environment: Literal["local", "production"] = "production"
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+    # Hidden from repr because the URL can contain a password.
+{% if db == 'postgres' %}
+    database_url: str = Field(repr=False)
+{% else %}
+    database_url: str = Field(default="sqlite+aiosqlite:///./app.db", repr=False)
+{% endif %}
+{% if auth == 'jwt' %}
+    secret_key: SecretStr = Field(min_length=32)
+    access_token_minutes: int = Field(default=30, gt=0)
+
+    @model_validator(mode="after")
+    def reject_example_secret(self) -> Self:
+        """Anyone can read the example key, so tokens signed with it can be forged."""
+        if self.environment != "local" and self.secret_key.get_secret_value() == EXAMPLE_SECRET_KEY:
+            raise ValueError("Set SECRET_KEY to a private value: openssl rand -hex 32")
+        return self
+{% endif %}
+{% endif %}

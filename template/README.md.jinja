@@ -1,0 +1,76 @@
+# {{ project_name }}
+
+{{ description }}
+
+## Quick start
+
+You need [uv](https://docs.astral.sh/uv/){% if project_type == 'api' %} and Docker{% endif +%}.
+
+```bash
+make setup
+```
+{% if project_type == 'cli' %}
+
+```bash
+echo "hello world" | uv run {{ project_name }} count - --json
+```
+
+To install it as a command on your machine:
+
+```bash
+uv tool install .
+```
+{% else %}
+
+```bash
+make dev
+```
+
+Then open http://127.0.0.1:8000/docs. To run the whole stack in Docker instead, use `make up`.
+{% endif %}
+
+Run `make` to see every command, and `make check` before you push.
+
+## Layout
+
+| Path | Purpose |
+|---|---|
+{% if project_type == 'cli' %}
+| `src/{{ package_name }}/cli.py` | Commands: parse input, print output |
+| `src/{{ package_name }}/text.py` | Core logic (example, replace it) |
+{% else %}
+| `src/{{ package_name }}/main.py` | Builds the app |
+| `src/{{ package_name }}/notes/` | Example feature: copy its shape for new ones |
+{% if auth == 'jwt' %}
+| `src/{{ package_name }}/auth/` | Sign-up, sign-in and the current user |
+{% endif %}
+| `migrations/` | Database migrations |
+{% endif %}
+| `src/{{ package_name }}/settings.py` | Configuration from environment variables |
+| `docs/decisions/` | Why the project is built this way |
+{% if project_type == 'api' %}
+
+## Before you deploy
+
+{% if auth == 'jwt' %}
+- Set `SECRET_KEY` (`openssl rand -hex 32`). The app refuses to start with the example key.
+{% endif %}
+- Set `DATABASE_URL`, and run `alembic upgrade head` as a separate step before starting the app.
+- Put it behind a proxy that handles TLS and rate limiting. Neither is included here.
+{% if auth == 'jwt' %}
+- Email verification, password reset and token revocation are not included. An access token
+  works until it expires (`ACCESS_TOKEN_MINUTES`, 30 by default).
+{% endif %}
+{% endif %}
+{% if project_type == 'cli' and publish %}
+
+## Release
+
+Set up [trusted publishing](https://docs.pypi.org/trusted-publishers/) once, then:
+
+```bash
+uv version --bump minor
+```
+
+Commit the change, and push a matching tag such as `v0.2.0`.
+{% endif %}

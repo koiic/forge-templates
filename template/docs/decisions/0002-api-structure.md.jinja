@@ -1,0 +1,18 @@
+# 2. API structure
+
+**FastAPI** with async **SQLAlchemy** and **Alembic**, organised by feature rather than by layer.
+
+- Each feature owns its models, schemas, logic and routes, so it can be changed or removed whole.
+- Services commit explicitly. A failed commit therefore becomes an error response, instead of
+  happening after a success response was sent.
+- Migrations run as their own step, not at startup, so several copies of the app can start at once.
+{% if db == 'postgres' %}
+- Tests run against real Postgres in a throwaway container, so they catch what SQLite would hide.
+{% else %}
+- **SQLite** keeps deployment to one process and one file. **Revisit if** you need several servers
+  or many concurrent writers: move to Postgres.
+{% endif %}
+{% if auth == 'jwt' %}
+- Authentication is local: Argon2 password hashes and short-lived JWTs. **Revisit if** you need
+  SSO or MFA: replace `auth/` with an identity provider and keep the `CurrentUser` dependency.
+{% endif %}

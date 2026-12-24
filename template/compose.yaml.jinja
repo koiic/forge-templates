@@ -1,0 +1,59 @@
+# For local use. The database password here is not a secret.
+x-app: &app
+  build: .
+  env_file: .env
+  environment:
+{% if db == 'postgres' %}
+    DATABASE_URL: postgresql+psycopg://app:app@db:5432/app
+{% else %}
+    DATABASE_URL: sqlite+aiosqlite:////data/app.db
+  volumes:
+    - data:/data
+{% endif %}
+
+services:
+{% if db == 'postgres' %}
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+      POSTGRES_DB: app
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - data:/var/lib/postgresql
+    healthcheck:
+      # Over TCP, because the temporary server used during first start only listens on a socket.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "app"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+{% endif %}
+  migrate:
+    <<: *app
+    command: ["alembic", "upgrade", "head"]
+{% if db == 'postgres' %}
+    depends_on:
+      db: { condition: service_healthy }
+{% endif %}
+
+  api:
+    <<: *app
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen("http://127.0.0.1:8000/health/ready")
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  data:

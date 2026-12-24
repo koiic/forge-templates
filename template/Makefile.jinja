@@ -1,0 +1,46 @@
+.DEFAULT_GOAL := help
+.PHONY: help setup format check test{% if project_type == 'api' %} dev migrate migration up down{% endif +%}
+
+help: ## Show this help
+	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
+
+setup: ## Install dependencies and git hooks
+	uv sync
+{% if project_type == 'api' %}
+	test -f .env || cp .env.example .env
+{% endif %}
+	if git rev-parse --git-dir >/dev/null 2>&1; then uv run prek install; fi
+
+format: ## Format and auto-fix
+	uv run ruff format
+	uv run ruff check --fix
+
+check: ## Everything CI runs: lint, types, tests
+	uv run ruff format --check
+	uv run ruff check
+	uv run ty check
+	uv run pytest
+
+test: ## Run the tests
+	uv run pytest
+{% if project_type == 'api' %}
+
+dev: ## Run the API locally with auto-reload
+{% if db == 'postgres' %}
+	docker compose up --detach --wait db
+{% endif %}
+	uv run alembic upgrade head
+	uv run uvicorn {{ package_name }}.main:create_app --factory --reload
+
+migrate: ## Apply database migrations
+	uv run alembic upgrade head
+
+migration: ## Create a migration from model changes: make migration m="add tags"
+	uv run alembic revision --autogenerate -m "$(m)"
+
+up: ## Run the full stack in Docker
+	docker compose up --build --wait
+
+down: ## Stop the Docker stack (keeps data)
+	docker compose down
+{% endif %}

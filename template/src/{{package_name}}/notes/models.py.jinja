@@ -1,0 +1,24 @@
+from datetime import UTC, datetime
+from uuid import UUID, uuid7
+
+{% if auth == 'jwt' %}
+from sqlalchemy import ForeignKey, String, Text
+{% else %}
+from sqlalchemy import String, Text
+{% endif %}
+from sqlalchemy.orm import Mapped, mapped_column
+
+from ..db import Base
+
+
+class Note(Base):
+    __tablename__ = "notes"
+
+    # UUIDv7 is ordered by creation time, which keeps the index compact.
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid7)
+{% if auth == 'jwt' %}
+    owner_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+{% endif %}
+    title: Mapped[str] = mapped_column(String(200))
+    body: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(default=lambda: datetime.now(UTC))

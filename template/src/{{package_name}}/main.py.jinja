@@ -1,0 +1,39 @@
+"""Builds the application."""
+
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+
+from . import errors, health
+{% if auth == 'jwt' %}
+from .auth.router import router as auth_router
+{% endif %}
+from .db import create_engine, create_session_factory
+from .log import configure_logging
+from .middleware import RequestLogMiddleware
+from .notes.router import router as notes_router
+from .settings import Settings
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or Settings()
+    configure_logging(settings.log_level)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
+        engine = create_engine(settings.database_url)
+        app.state.session_factory = create_session_factory(engine)
+        yield
+        await engine.dispose()
+
+    app = FastAPI(title="{{ project_name }}", lifespan=lifespan)
+    app.state.settings = settings
+    app.add_middleware(RequestLogMiddleware)
+    errors.install(app)
+    app.include_router(health.router)
+{% if auth == 'jwt' %}
+    app.include_router(auth_router)
+{% endif %}
+    app.include_router(notes_router)
+    return app

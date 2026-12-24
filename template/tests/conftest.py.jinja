@@ -1,0 +1,82 @@
+import asyncio
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+from alembic import command
+from alembic.config import Config
+from fastapi.testclient import TestClient
+{% if db == 'postgres' %}
+from testcontainers.community.postgres import PostgresContainer
+{% endif %}
+
+from {{ package_name }}.db import Base, create_engine
+from {{ package_name }}.main import create_app
+from {{ package_name }}.settings import Settings
+
+
+@pytest.fixture(scope="session")
+{% if db == 'postgres' %}
+def database_url() -> Iterator[str]:
+    """A real Postgres in a throwaway container. Needs Docker."""
+    with PostgresContainer("postgres:18-alpine", driver="psycopg") as postgres:
+        yield postgres.get_connection_url()
+{% else %}
+def database_url(tmp_path_factory: pytest.TempPathFactory) -> str:
+    return f"sqlite+aiosqlite:///{tmp_path_factory.mktemp('db') / 'test.db'}"
+{% endif %}
+
+
+@pytest.fixture(scope="session")
+def alembic_config(database_url: str) -> Config:
+    """Alembic config for a database that is already migrated."""
+    config = Config(Path(__file__).parents[1] / "alembic.ini")
+    config.attributes["database_url"] = database_url
+    command.upgrade(config, "head")
+    return config
+
+
+async def delete_all_rows(url: str) -> None:
+    engine = create_engine(url)
+    async with engine.begin() as connection:
+        for table in reversed(Base.metadata.sorted_tables):
+            await connection.execute(table.delete())
+    await engine.dispose()
+
+
+@pytest.fixture
+def settings(database_url: str) -> Settings:
+{% if auth == 'jwt' %}
+    return Settings.model_validate({"database_url": database_url, "secret_key": "test" * 8})
+{% else %}
+    return Settings.model_validate({"database_url": database_url})
+{% endif %}
+
+
+@pytest.fixture
+def client(alembic_config: Config, settings: Settings) -> Iterator[TestClient]:
+    with TestClient(create_app(settings)) as client:
+        yield client
+    asyncio.run(delete_all_rows(settings.database_url))
+{% if auth == 'jwt' %}
+
+
+def sign_up(client: TestClient, email: str) -> dict[str, str]:
+    """Register a user and return their authorization header."""
+    credentials = {"email": email, "password": "correct horse battery"}
+    assert client.post("/auth/register", json=credentials).status_code == 201
+    response = client.post(
+        "/auth/token", data={"username": email, "password": credentials["password"]}
+    )
+    return {"Authorization": f"Bearer {response.json()['access_token']}"}
+
+
+@pytest.fixture
+def alice(client: TestClient) -> dict[str, str]:
+    return sign_up(client, "alice@example.com")
+
+
+@pytest.fixture
+def bob(client: TestClient) -> dict[str, str]:
+    return sign_up(client, "bob@example.com")
+{% endif %}

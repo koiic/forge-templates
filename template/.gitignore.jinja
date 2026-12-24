@@ -12,6 +12,12 @@ web/openapi.json
 web/test-results/
 web/playwright-report/
 {% endif %}
+{% if is_devops %}
+.terraform/
+*.tfstate*
+*.tfplan
+*.tfvars
+{% endif %}
 {% if project_type == 'data' %}
 *.duckdb
 *.duckdb.wal

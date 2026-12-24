@@ -114,6 +114,28 @@ def bump_uv_image(text: str) -> str:
     )
 
 
+# Container image -> the repository whose releases it follows.
+IMAGES = {
+    "alpine/helm": "helm/helm",
+    "aquasec/trivy": "aquasecurity/trivy",
+    "ghcr.io/yannh/kubeconform": "yannh/kubeconform",
+    "jaegertracing/jaeger": "jaegertracing/jaeger",
+    "prom/prometheus": "prometheus/prometheus",
+    "rancher/k3s": "k3s-io/k3s",
+}
+
+
+def bump_images(text: str) -> str:
+    def replace(match: re.Match[str]) -> str:
+        image, prefix, current = match.groups()
+        # Image tags cannot contain a plus sign, so k3s writes 1.2.3+k3s1 as 1.2.3-k3s1.
+        found = newer(current.replace("-", "+"), action_releases(IMAGES[image]))
+        return f"{image}:{prefix}{found.removeprefix('v').replace('+', '-')}"
+
+    names = "|".join(map(re.escape, IMAGES))
+    return re.sub(rf"({names}):(v?)(\d[\w.-]*)", replace, text)
+
+
 def bump_uv_build(text: str) -> str:
     def replace(match: re.Match[str]) -> str:
         version = Version(newer(match[1], pypi_releases("uv-build")))
@@ -126,8 +148,15 @@ def main() -> None:
     edits = {
         TEMPLATE / "pyproject.toml.jinja": [bump_dependencies, bump_uv_build],
         TEMPLATE / "Dockerfile.jinja": [bump_uv_image],
+        **{
+            TEMPLATE / name: [bump_images]
+            for name in ("Makefile.jinja", "compose.yaml.jinja", "deploy/test-cluster.sh.jinja")
+        },
         TEMPLATE / "web/package.json.jinja": [bump_npm],
-        **{path: [bump_actions] for path in (TEMPLATE / ".github/workflows").glob("*.yml*")},
+        **{
+            path: [bump_actions, bump_images]
+            for path in (TEMPLATE / ".github/workflows").glob("*.yml*")
+        },
     }
     for path, bumps in edits.items():
         before = after = path.read_text()

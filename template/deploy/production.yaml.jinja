@@ -1,0 +1,11 @@
+# Settings for production, on top of chart/values.yaml. No secrets here.
+ingress:
+  enabled: true
+  className: alb
+  host: {{ project_name }}.example.com # Change this.
+  annotations:
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTPS": 443}]'
+    alb.ingress.kubernetes.io/healthcheck-path: /health/ready
+
+monitoring:
+  enabled: false # Turn on after installing the Prometheus Operator.

@@ -65,6 +65,9 @@ class Settings(BaseSettings):
 {% else %}
     database_url: str = Field(default="sqlite+aiosqlite:///./app.db", repr=False)
 {% endif %}
+{% if is_devops %}
+    metrics_port: int | None = None  # Off when not set. Keep this port private.
+{% endif %}
 {% if is_fullstack %}
     web_dir: Path | None = None  # The built web app. Vite serves it during development.
 {% endif %}

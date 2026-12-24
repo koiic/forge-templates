@@ -199,6 +199,18 @@ def new_data(
     create("data", name, description, into, git, install)
 
 
+@new.command("devops")
+def new_devops(
+    name: Name,
+    description: Description = None,
+    into: Into = Path(),
+    git: Git = True,
+    install: Install = True,
+) -> None:
+    """An API ready for Kubernetes: Helm, OpenTofu for AWS, metrics, alerts and a runbook."""
+    create("devops", name, description, into, git, install)
+
+
 @app.command()
 def update(
     project: Annotated[Path, typer.Argument(help="Project to update.", file_okay=False)] = Path(),

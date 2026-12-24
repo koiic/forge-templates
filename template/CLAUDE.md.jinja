@@ -29,6 +29,13 @@
   any tool that writes, sends or spends.
 - Tests script the model with `FunctionModel`. They never call a real one.
 {% endif %}
+{% if is_devops %}
+- Never run `tofu apply`, `tofu destroy`, `helm upgrade` or `kubectl` against a real cluster or account
+  unless the user asks for that exact step. `make test-cluster` is safe: it uses its own cluster.
+- After changing `deploy/`, run `make check-deploy test-cluster`. After changing `infra/`, run `make check-infra`.
+- Migrations must work with the previous version of the code, because both run during a deployment.
+- A new alert needs a test in `deploy/alerts_test.yaml` and a section in `docs/runbook.md`.
+{% endif %}
 {% if is_fullstack %}
 - API routes live under `/api`. After changing one, run `make client`. Never edit `schema.d.ts` by hand.
 - In `web/`, call the API only through `api` and `unwrap`, inside hooks in a feature's `queries.ts`.

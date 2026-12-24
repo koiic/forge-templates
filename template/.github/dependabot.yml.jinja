@@ -12,6 +12,13 @@ updates:
     groups:
       web: { patterns: ["*"] }
 {% endif %}
+{% if is_devops %}
+  - package-ecosystem: opentofu
+    directory: /infra
+    schedule: { interval: weekly }
+    groups:
+      infra: { patterns: ["*"] }
+{% endif %}
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }

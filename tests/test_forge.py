@@ -34,12 +34,12 @@ def test_renders_cleanly(args: list[str], tmp_path: Path) -> None:
     for path in project.rglob("*"):
         assert path.suffix != ".jinja"
         # GitHub workflows and dbt models have their own {{ }} placeholders.
-        if path.is_file() and not {".github", "transform"} & set(path.parts):
+        if path.is_file() and not {".github", "transform", "chart"} & set(path.parts):
             assert not re.search(r"\{%|\{\{|package_name|project_name: \{", path.read_text()), path
         if path.suffix == ".py":
             compile(path.read_text(), path, "exec")
-        if path.suffix in {".yml", ".yaml"}:
-            yaml.safe_load(path.read_text())
+        if path.suffix in {".yml", ".yaml"} and "chart" not in path.parts:
+            list(yaml.safe_load_all(path.read_text()))
     assert tomllib.loads((project / "pyproject.toml").read_text())["project"]["name"] == "my-app"
 
 
@@ -94,6 +94,14 @@ def test_data_has_no_api(tmp_path: Path) -> None:
     cli = files(forge_new(["cli"], tmp_path / "b"))
     assert {"transform/dbt_project.yml", ".dagster/dagster.yaml", "compose.yaml"} <= data - cli
     assert not any("notes" in path or "migrations" in path or "cli" in path for path in data)
+
+
+def test_devops_adds_deployment_to_the_api(tmp_path: Path) -> None:
+    devops = files(forge_new(["devops"], tmp_path / "a"))
+    api = files(forge_new(["api"], tmp_path / "b"))
+    assert api < devops
+    assert {"infra/cluster.tf", "deploy/chart/Chart.yaml", "docs/runbook.md"} <= devops
+    assert (tmp_path / "a/my-app/deploy/test-cluster.sh").stat().st_mode & 0o100
 
 
 def test_awkward_description(tmp_path: Path) -> None:

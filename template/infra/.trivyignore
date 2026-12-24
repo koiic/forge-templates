@@ -1,0 +1,9 @@
+# Accepted on purpose. Each line needs a reason.
+
+# GitHub's runners have no fixed address, so the cluster's API is public. Every request still needs an
+# AWS identity with access. Use runners inside the network to close it.
+AWS-0040
+AWS-0041
+
+# Machines and pods may call outside services, such as image registries and other APIs.
+AWS-0104

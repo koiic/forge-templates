@@ -12,4 +12,5 @@ VARIANTS: dict[str, list[str]] = {
     "fullstack-jwt": ["fullstack"],
     "fullstack-none": ["fullstack", "--auth", "none"],
     "data": ["data"],
+    "devops": ["devops"],
 }

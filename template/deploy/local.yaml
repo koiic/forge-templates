@@ -1,0 +1,33 @@
+# Only for the throwaway test cluster: a database without storage, and secrets that are not secret.
+apiVersion: v1
+kind: Secret
+metadata: { name: app-secrets }
+stringData:
+  DATABASE_URL: postgresql+psycopg://app:app@db:5432/app
+  SECRET_KEY: only-for-the-throwaway-test-cluster
+---
+apiVersion: v1
+kind: Service
+metadata: { name: db }
+spec:
+  selector: { app: db }
+  ports: [{ port: 5432 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: db }
+spec:
+  selector: { matchLabels: { app: db } }
+  template:
+    metadata: { labels: { app: db } }
+    spec:
+      containers:
+        - name: db
+          image: postgres:18-alpine
+          env:
+            - { name: POSTGRES_USER, value: app }
+            - { name: POSTGRES_PASSWORD, value: app }
+            - { name: POSTGRES_DB, value: app }
+          readinessProbe:
+            exec: { command: [pg_isready, -h, 127.0.0.1, -U, app] }
+            periodSeconds: 2

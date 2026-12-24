@@ -1,0 +1,64 @@
+# Proves that the alerts fire when they should, and stay quiet when they should not.
+rule_files: [chart/alerts.yaml]
+evaluation_interval: 1m
+tests:
+  - name: healthy
+    interval: 1m
+    input_series:
+      - series: up{job="app"}
+        values: 1x30
+      - series: http_request_duration_seconds_count{job="app", status="200"}
+        values: 0+1000x30
+      - series: http_request_duration_seconds_count{job="app", status="500"}
+        values: 0+10x30
+      - series: http_request_duration_seconds_bucket{job="app", le="0.1"}
+        values: 0+1000x30
+      - series: http_request_duration_seconds_bucket{job="app", le="+Inf"}
+        values: 0+1010x30
+    alert_rule_test:
+      - { eval_time: 20m, alertname: HighErrorRate, exp_alerts: [] }
+      - { eval_time: 20m, alertname: SlowRequests, exp_alerts: [] }
+      - { eval_time: 20m, alertname: NothingRunning, exp_alerts: [] }
+
+  - name: failing and slow
+    interval: 1m
+    input_series:
+      - series: http_request_duration_seconds_count{job="app", status="200"}
+        values: 0+900x30
+      - series: http_request_duration_seconds_count{job="app", status="503"}
+        values: 0+100x30
+      - series: http_request_duration_seconds_bucket{job="app", le="1"}
+        values: 0+500x30
+      - series: http_request_duration_seconds_bucket{job="app", le="2.5"}
+        values: 0+1000x30
+      - series: http_request_duration_seconds_bucket{job="app", le="+Inf"}
+        values: 0+1000x30
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: HighErrorRate
+        exp_alerts:
+          - exp_labels: { severity: page }
+            exp_annotations:
+              summary: More than 5% of requests fail
+              runbook: docs/runbook.md#higherrorrate
+      - eval_time: 20m
+        alertname: SlowRequests
+        exp_alerts:
+          - exp_labels: { severity: ticket }
+            exp_annotations:
+              summary: One in 20 requests takes longer than a second
+              runbook: docs/runbook.md#slowrequests
+
+  - name: stopped
+    interval: 1m
+    input_series:
+      - series: up{job="app"}
+        values: 0x10
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: NothingRunning
+        exp_alerts:
+          - exp_labels: { severity: page }
+            exp_annotations:
+              summary: No copy of the app can be reached
+              runbook: docs/runbook.md#nothingrunning

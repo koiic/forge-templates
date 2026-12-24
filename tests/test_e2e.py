@@ -41,6 +41,8 @@ def test_generated_project_passes_its_own_ci(variant: str, tmp_path: Path) -> No
         run("docker", "build", "--tag", image, ".", cwd=project)
         if project_type == "cli":
             assert run("docker", "run", "--rm", image, "--version", cwd=project).strip() == "0.1.0"
+        if project_type == "devops":
+            run("make", "check-deploy", "check-infra", "test-cluster", cwd=project)
         if project_type == "fullstack":
             run("make", "e2e", f"E2E_PORT={free_port()}", cwd=project)
     finally:

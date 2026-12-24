@@ -48,3 +48,13 @@ jobs:
       - run: cp .env.example .env
       - run: make e2e
 {% endif %}
+{% if is_devops %}
+
+  deployment:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: make check-deploy
+      - run: make check-infra
+      - run: make test-cluster
+{% endif %}

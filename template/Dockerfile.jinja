@@ -26,7 +26,8 @@ RUN FASTEMBED_CACHE_PATH=/models .venv/bin/python -m {{ package_name }}.embeddin
 {% endif %}
 
 FROM python:3.14-slim
-RUN useradd --uid 10001 --create-home app
+# The app does not need pip, and security scanners flag the libraries inside it.
+RUN pip uninstall --yes --quiet --root-user-action ignore pip && useradd --uid 10001 --create-home app
 WORKDIR /app
 COPY --from=build /app/.venv ./.venv
 {% if is_fullstack %}

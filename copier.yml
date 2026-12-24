@@ -19,10 +19,11 @@ project_type:
     RAG app, an API that answers questions from documents: rag
     Full-stack web app: fullstack
     Data pipeline: data
+    API with Kubernetes, AWS and monitoring: devops
 
 is_api:
   type: bool
-  default: "{{ project_type in ['api', 'rag', 'fullstack'] }}"
+  default: "{{ project_type in ['api', 'rag', 'fullstack', 'devops'] }}"
   when: false
 
 is_rag:
@@ -33,6 +34,11 @@ is_rag:
 is_fullstack:
   type: bool
   default: "{{ project_type == 'fullstack' }}"
+  when: false
+
+is_devops:
+  type: bool
+  default: "{{ project_type == 'devops' }}"
   when: false
 
 project_name:
@@ -48,7 +54,7 @@ project_name:
 description:
   type: str
   help: One-line description
-  default: "{{ {'cli': 'A command-line tool.', 'api': 'An HTTP API.', 'rag': 'Answers questions from documents.', 'fullstack': 'A web app.', 'data': 'A data pipeline.'}[project_type] }}"
+  default: "{{ {'cli': 'A command-line tool.', 'api': 'An HTTP API.', 'rag': 'Answers questions from documents.', 'fullstack': 'A web app.', 'data': 'A data pipeline.', 'devops': 'An HTTP API.'}[project_type] }}"
   validator: "{% if '\n' in description %}Keep it on one line.{% endif %}"
 
 author_name:
@@ -76,7 +82,7 @@ auth:
     Email and password with JWT access tokens: jwt
     None: none
   default: jwt
-  when: "{{ is_api }}"
+  when: "{{ is_api and not is_devops }}"
 
 package_name:
   type: str
@@ -144,3 +150,11 @@ _exclude:
   - "{% if project_type != 'data' %}/tests/test_pipeline.py{% endif %}"
   - "{% if project_type != 'data' %}/docs/decisions/0002-pipeline.md{% endif %}"
   - "{% if project_type == 'data' %}/src/*/log.py{% endif %}"
+  # devops only
+  - "{% if not is_devops %}/deploy{% endif %}"
+  - "{% if not is_devops %}/infra{% endif %}"
+  - "{% if not is_devops %}/src/*/metrics.py{% endif %}"
+  - "{% if not is_devops %}/tests/test_metrics.py{% endif %}"
+  - "{% if not is_devops %}/.github/workflows/deploy.yml{% endif %}"
+  - "{% if not is_devops %}/docs/runbook.md{% endif %}"
+  - "{% if not is_devops %}/docs/decisions/0005-deployment.md{% endif %}"

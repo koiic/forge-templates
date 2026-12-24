@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup format check test{% if is_api %} dev migrate migration up down{% endif %}{% if is_fullstack %} dev-api dev-web client e2e{% endif %}{% if is_rag %} eval eval-answers traces{% endif %}{% if project_type == 'data' %} manifest run dev show up down{% endif +%}
+.PHONY: help setup format check test{% if is_api %} dev migrate migration up down{% endif %}{% if is_fullstack %} dev-api dev-web client e2e{% endif %}{% if is_rag %} eval eval-answers traces{% endif %}{% if is_devops %} check-deploy check-alerts check-infra test-cluster{% endif %}{% if project_type == 'data' %} manifest run dev show up down{% endif +%}
 {% if is_api %}
 
 # To run several projects at once: make dev PORT=8001{{ " WEB_PORT=5174" if is_fullstack }}
@@ -130,4 +130,35 @@ up: ## Run Dagster and its schedule in Docker
 
 down: ## Stop the Docker stack (keeps data)
 	docker compose down
+{% endif %}
+{% if is_devops %}
+
+# These tools run in containers, so there is nothing to install.
+HELM = docker run --rm --volume $(CURDIR)/deploy/chart:/chart:ro alpine/helm:4.3.3
+TOFU = docker run --rm --user $(shell id -u):$(shell id -g) --env HOME=/tmp \
+	--volume $(CURDIR)/infra:/infra --workdir /infra ghcr.io/opentofu/opentofu:1.13
+SCAN = docker run --rm --volume $(CURDIR):/src:ro aquasec/trivy:0.77.0 config --quiet \
+	--severity HIGH,CRITICAL --exit-code 1
+EXAMPLE = --set image.repository=example --set image.tag=v1 --set ingress.enabled=true \
+	--set ingress.host=example.test --set monitoring.enabled=true
+
+check-deploy: check-alerts ## Check the Helm chart, the alerts and their security settings
+	$(HELM) lint /chart --strict $(EXAMPLE)
+	$(HELM) template example /chart $(EXAMPLE) | docker run --rm --interactive \
+		ghcr.io/yannh/kubeconform:v0.8.0 -strict -summary -ignore-missing-schemas
+	$(SCAN) /src/deploy/chart
+
+check-alerts:
+	docker run --rm --volume $(CURDIR)/deploy:/deploy:ro --workdir /deploy --entrypoint promtool \
+		prom/prometheus:v3.17.0 test rules alerts_test.yaml
+
+check-infra: ## Check the AWS code without an AWS account
+	$(TOFU) fmt -check -recursive
+	$(TOFU) init -backend=false -input=false
+	$(TOFU) validate
+	$(TOFU) test
+	$(SCAN) --ignorefile /src/infra/.trivyignore --skip-dirs .terraform /src/infra
+
+test-cluster: ## Deploy and upgrade on a real, throwaway Kubernetes cluster
+	./deploy/test-cluster.sh
 {% endif %}

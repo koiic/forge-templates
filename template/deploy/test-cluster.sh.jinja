@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Deploys the app to a real Kubernetes cluster that lives in a Docker container, upgrades it under
+# load, and removes the cluster. Needs only Docker.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+APP={{ project_name }}
+CLUSTER="$APP-k3s-$$"
+
+cleanup() {
+  status=$?
+  if [ "$status" != 0 ]; then
+    kubectl get pods,jobs,events --sort-by=.metadata.creationTimestamp || true
+    kubectl logs --all-containers --tail=30 --selector "app.kubernetes.io/name=$APP" || true
+  fi
+  docker rm --force --volumes "$CLUSTER" >/dev/null
+  docker rmi --force "$APP:v1" "$APP:v2" >/dev/null
+  exit "$status"
+}
+kubectl() { docker exec --interactive "$CLUSTER" kubectl "$@"; }
+deploy() {
+  docker run --rm --network "container:$CLUSTER" --volumes-from "$CLUSTER:ro" \
+    --volume "$PWD/deploy/chart:/chart:ro" --env KUBECONFIG=/etc/rancher/k3s/k3s.yaml \
+    alpine/helm:4.3.3 upgrade --install "$APP" /chart --wait --timeout 3m \
+    --set image.repository="$APP" --set image.tag="$1" \
+    --set ingress.enabled=true --set ingress.host=app.test
+}
+request() { docker exec "$CLUSTER" wget -q -T 5 -O - --header "Host: app.test" "http://127.0.0.1$1"; }
+
+docker build --tag "$APP:v1" .
+docker tag "$APP:v1" "$APP:v2"
+
+docker run --detach --privileged --name "$CLUSTER" --volume /etc/rancher/k3s \
+  rancher/k3s:v1.37.4-k3s1 server >/dev/null
+trap cleanup EXIT
+echo "Starting Kubernetes"
+timeout=60
+until kubectl wait --for=condition=Ready node --all --timeout=5s >/dev/null 2>&1; do
+  sleep 1
+  timeout=$((timeout - 1))
+  [ "$timeout" -gt 0 ] || { docker logs --tail 20 "$CLUSTER"; exit 1; }
+done
+docker save "$APP:v1" "$APP:v2" | docker exec --interactive "$CLUSTER" ctr images import - >/dev/null
+
+kubectl apply --filename - <deploy/local.yaml
+kubectl wait --for=condition=Available deployment/db --timeout=120s
+
+echo "Installing v1"
+deploy v1 >/dev/null
+until request /health/ready 2>/dev/null; do sleep 1; done
+echo
+
+echo "Upgrading to v2 while sending requests"
+results=$(mktemp)
+(while [ -e "$results" ]; do
+  if request /health/ready >/dev/null 2>&1; then echo ok; else echo failed; fi >>"$results.log"
+done) &
+deploy v2 >/dev/null
+sleep 8 # Old copies are still shutting down.
+rm "$results"
+wait
+total=$(wc -l <"$results.log" | tr -d ' ')
+failed=$(grep -c failed "$results.log" || true)
+rm "$results.log"
+echo "$failed of $total requests failed"
+if [ "$failed" -ne 0 ] || [ "$total" -lt 20 ]; then exit 1; fi
+
+kubectl get deployment "$APP" --output jsonpath='{.spec.template.spec.containers[0].image}' | grep -q ':v2$'
+echo "Installed, upgraded and served traffic through the ingress."

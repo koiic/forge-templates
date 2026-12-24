@@ -1,0 +1,105 @@
+# Runbook
+
+## First-time setup
+
+This creates AWS resources that cost money every hour, mainly the cluster, the NAT gateways and the
+database. Check the AWS price calculator first. `production = false` is cheaper, for a trial.
+
+You need the AWS CLI, [OpenTofu](https://opentofu.org), kubectl and an AWS account.
+
+1. Create a private S3 bucket for the state, with versioning turned on.
+2. Create `infra/production.tfvars` with `region` and `github_repository`. Then:
+
+   ```bash
+   cd infra
+   tofu init -backend-config="bucket=YOUR-BUCKET" -backend-config="region=YOUR-REGION"
+   tofu plan -var-file=production.tfvars -out=production.tfplan
+   tofu apply production.tfplan
+   ```
+
+   Read the plan before you apply it. Commit `.terraform.lock.hcl`.
+3. In GitHub, create an environment called `production`, with a required reviewer. Add the values of
+   `tofu output github_variables` as its variables.
+4. Connect to the cluster and create the namespace and load balancer class:
+
+   ```bash
+   aws eks update-kubeconfig --name {{ project_name }}
+   kubectl create namespace {{ project_name }}
+   kubectl apply --filename ../deploy/aws-ingress-class.yaml
+   ```
+5. Create a database user for the app. The owner's password is in Secrets Manager, under
+   `tofu output database_owner_secret`. AWS changes that password regularly, so the app must not use it.
+
+   ```bash
+   kubectl run psql --rm --stdin --tty --image=postgres:18-alpine -- \
+     psql "host=DATABASE_ADDRESS user=owner dbname=postgres sslmode=require"
+   ```
+
+   ```sql
+   CREATE ROLE app LOGIN PASSWORD 'A-LONG-RANDOM-PASSWORD';
+   GRANT app TO owner;
+   CREATE DATABASE app OWNER app;
+   ```
+6. Create the Secret that the app reads:
+
+   ```bash
+   kubectl --namespace {{ project_name }} create secret generic app-secrets \
+     --from-literal=DATABASE_URL="postgresql+psycopg://app:PASSWORD@DATABASE_ADDRESS:5432/app?sslmode=require" \
+     --from-literal=SECRET_KEY="$(openssl rand -hex 32)"
+   ```
+7. Set your address in `deploy/production.yaml`. Create a certificate for it in AWS Certificate Manager,
+   and point its DNS at the load balancer after the first deployment.
+
+## Deploy
+
+Push a version tag from `main`, such as `v1.2.0`. GitHub builds and scans the image, waits for approval,
+runs the migrations and replaces the copies one by one.
+
+The old version keeps running while migrations run, so each migration must work with both versions. To
+remove a column, first release code that no longer uses it, then remove it in the next release.
+
+## Go back to an earlier version
+
+A deployment that does not become healthy goes back by itself. To do it by hand:
+
+```bash
+helm --namespace {{ project_name }} history {{ project_name }}
+helm --namespace {{ project_name }} rollback {{ project_name }} REVISION --wait
+```
+
+This does not undo migrations.
+
+## Alerts
+
+### HighErrorRate
+
+1. Look for `"status": 5` in the logs: `kubectl --namespace {{ project_name }} logs --selector app.kubernetes.io/component=api --tail 200`.
+   Every line of a request has the same `request_id`.
+2. If it began with a deployment, go back to the earlier version first and investigate after.
+3. If `/health/ready` fails, the database cannot be reached. Check its status in the RDS console.
+
+### SlowRequests
+
+1. Check whether more copies are starting: `kubectl --namespace {{ project_name }} get hpa`.
+2. Look for slow queries in the database's Performance Insights.
+
+### NothingRunning
+
+1. `kubectl --namespace {{ project_name }} get pods`, then `describe pod` on one that is not ready.
+2. If the pods are fine, check that Prometheus may read port 9090: see `monitoring.namespace` in the
+   chart's values.
+
+## Change a secret
+
+Create the Secret again with `--dry-run=client --output yaml | kubectl apply --filename -`, then:
+
+```bash
+kubectl --namespace {{ project_name }} rollout restart deployment {{ project_name }}
+```
+
+A new `SECRET_KEY` signs everyone out.
+
+## Restore the database
+
+RDS keeps 14 days. Restore to a point in time as a **new** instance, check the data, then change
+`DATABASE_URL` in the Secret. Practise this once before you need it.

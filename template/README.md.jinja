@@ -73,6 +73,18 @@ To see each search and model call, run `make traces`, uncomment `OTEL_EXPORTER_O
 If a port is taken, run `make dev PORT=8001{{ " WEB_PORT=5174" if is_fullstack }}`{% if db == 'postgres' %}, and change the database port in `.env`{% endif %}.
 
 {% endif %}
+{% if is_devops %}
+## Deployment
+
+| Command | What it proves |
+|---|---|
+| `make test-cluster` | Installs and upgrades on a real Kubernetes cluster in Docker, without a failed request |
+| `make check-deploy` | The chart is valid and secure, and the alerts fire when they should |
+| `make check-infra` | The AWS code is valid. It does not create anything |
+
+[docs/runbook.md](docs/runbook.md) covers first-time setup, deploying, going back and every alert.
+
+{% endif %}
 Run `make` to see every command, and `make check` before you push.
 
 ## Layout
@@ -107,6 +119,11 @@ Run `make` to see every command, and `make check` before you push.
 | `src/{{ package_name }}/auth/` | Sign-up, sign-in and the current user |
 {% endif %}
 | `migrations/` | Database migrations |
+{% if is_devops %}
+| `deploy/chart/` | Helm chart, with the alerts |
+| `deploy/production.yaml` | Production settings |
+| `infra/` | AWS: network, cluster, database and deploy permissions |
+{% endif %}
 {% endif %}
 | `src/{{ package_name }}/settings.py` | Configuration from environment variables |
 | `docs/decisions/` | Why the project is built this way |

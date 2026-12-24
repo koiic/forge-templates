@@ -1,0 +1,60 @@
+# Builds, scans and deploys. Set up AWS and the "production" environment first: docs/runbook.md
+name: Deploy
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy # One at a time, and never stop one halfway.
+{% raw %}
+
+jobs:
+  production:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      IMAGE: ${{ vars.IMAGE }}
+      TAG: ${{ github.ref_name }}
+    steps:
+{% endraw %}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Only deploy commits that are on main
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+{% raw %}
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE }}
+          aws-region: ${{ vars.AWS_REGION }}
+{% endraw %}
+      - run: docker build --tag "$IMAGE:$TAG" .
+      - name: Stop on serious vulnerabilities that have a fix
+        run: |
+          docker run --rm --volume /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.77.0 \
+            image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "$IMAGE:$TAG"
+      - name: Push
+        run: |
+          aws ecr get-login-password | docker login --username AWS --password-stdin "${IMAGE%%/*}"
+          docker push "$IMAGE:$TAG"
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.3
+      - name: Deploy, and go back to the last version if it does not become healthy
+{% raw %}
+        env:
+          CLUSTER: ${{ vars.CLUSTER }}
+{% endraw %}
+        run: |
+          aws eks update-kubeconfig --name "$CLUSTER"
+          helm upgrade --install {{ project_name }} deploy/chart --namespace {{ project_name }} \
+            --values deploy/production.yaml --set image.repository="$IMAGE" --set image.tag="$TAG" \
+            --rollback-on-failure --timeout 10m

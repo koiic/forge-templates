@@ -32,6 +32,14 @@ def test_web_packages_only_move_up(monkeypatch: pytest.MonkeyPatch) -> None:
     assert bump.bump_npm(text) == '"@a/b": "^1.5.0", "c": "^2.0.0", "node": ">=1.0"'
 
 
+def test_images_keep_their_style(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(bump, "action_releases", lambda _repository: [("v1.5.0+k3s2", OLD)])
+    assert bump.bump_images("rancher/k3s:v1.4.0-k3s1 x") == "rancher/k3s:v1.5.0-k3s2 x"
+    monkeypatch.setattr(bump, "action_releases", lambda _repository: [("v1.5.0", OLD)])
+    assert bump.bump_images("alpine/helm:1.4.0 upgrade") == "alpine/helm:1.5.0 upgrade"
+    assert bump.bump_images("alpine/helm:2.0.0") == "alpine/helm:2.0.0"
+
+
 def test_actions_stay_pinned_to_a_commit(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(bump, "action_releases", lambda _repository: [("v2.0.0", OLD)])
     monkeypatch.setattr(bump, "fetch", lambda _url: {"sha": "b" * 40})

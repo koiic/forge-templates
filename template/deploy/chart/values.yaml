@@ -1,0 +1,33 @@
+image:
+  repository: "" # Required
+  tag: "" # Required. Use a version that never changes, not "latest".
+
+# A Secret in the same namespace with DATABASE_URL and SECRET_KEY. See docs/runbook.md.
+existingSecret: app-secrets
+
+env:
+  LOG_LEVEL: INFO
+
+replicas:
+  min: 2
+  max: 10
+  targetCPU: 70 # Percent of the CPU request. Above this, more copies start.
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 512Mi # No CPU limit, because it slows requests down even when the machine is idle.
+
+ingress:
+  enabled: false
+  className: ""
+  host: ""
+  tlsSecret: ""
+  annotations: {}
+
+# Needs the Prometheus Operator, for example from the kube-prometheus-stack chart.
+monitoring:
+  enabled: false
+  namespace: monitoring # Only this namespace may read the metrics.

@@ -24,6 +24,9 @@ dependencies = [
     "opentelemetry-sdk>=1.46.2",
     "pgvector>=0.5.1",
 {% endif %}
+{% if is_devops %}
+    "prometheus-client>=0.27.0",
+{% endif %}
 {% if db == 'postgres' %}
     "psycopg[binary]>=3.3.11",
 {% endif %}

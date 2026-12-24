@@ -1,6 +1,6 @@
 ---
 name: new-project
-description: Start a new project from the user's own maintained templates with the `forge` command. Use whenever the user wants to create, scaffold, bootstrap or start a new command-line tool, API, backend, service, RAG / document question-answering app, data pipeline (ETL/ELT), or web app with a user interface, even if they do not mention templates or forge. Not for adding to an existing project, or for one-off scripts.
+description: Start a new project from the user's own maintained templates with the `forge` command. Use whenever the user wants to create, scaffold, bootstrap or start a new command-line tool, API, backend, service, Kubernetes or AWS deployment, RAG / document question-answering app, data pipeline (ETL/ELT), or web app with a user interface, even if they do not mention templates or forge. Not for adding to an existing project, or for one-off scripts.
 ---
 
 # Start a new project with forge
@@ -15,6 +15,7 @@ that setup by hand.
    | A command-line tool | `forge new cli NAME` (`--publish` for PyPI releases) |
    | An API, backend or service | `forge new api NAME` (`--db postgres\|sqlite`, `--auth jwt\|none`) |
    | A web app with pages people use (React and FastAPI) | `forge new fullstack NAME` (`--auth jwt\|none`) |
+   | An API plus its deployment: Kubernetes, AWS, monitoring | `forge new devops NAME` |
    | A data pipeline: load, transform and check data on a schedule | `forge new data NAME` |
    | Answers or chat based on documents (RAG) | `forge new rag NAME` (`--auth jwt\|none`) |
 

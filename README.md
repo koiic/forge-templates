@@ -27,12 +27,13 @@ Node.js 24.15 or newer.
 | `forge new api NAME` | FastAPI, SQLAlchemy, Alembic | `--db postgres\|sqlite`, `--auth jwt\|none` |
 | `forge new rag NAME` | `api` plus Claude, hybrid search, citations, evals, tracing | `--auth jwt\|none` |
 | `forge new fullstack NAME` | `api` plus React, TypeScript, a generated API client, browser tests | `--auth jwt\|none` |
+| `forge new devops NAME` | `api` plus Helm, OpenTofu for AWS, metrics, tested alerts, a runbook | |
 | `forge new data NAME` | dlt, dbt, DuckDB, Dagster, tested sample pipeline | |
 
 All include uv, Ruff, ty, pytest, Docker, GitHub Actions, Dependabot, Git hooks, a `CLAUDE.md` and
 decision records. `forge new api --help` lists every option.
 
-Planned: `devops` and `fde`.
+Planned: `fde`.
 
 ## Other ways to start
 
@@ -57,6 +58,7 @@ a Git version tag that is newer than the one the project was created from.
 - [Add a feature to an API](cookbook/add-an-api-feature.md)
 - [Add a page to a full-stack app](cookbook/add-a-page.md)
 - [Add a source to a data pipeline](cookbook/add-a-data-source.md)
+- [Add a metric and an alert](cookbook/add-an-alert.md)
 - [Improve a RAG app](cookbook/improve-a-rag-app.md)
 - [Add a command to a CLI](cookbook/add-a-cli-command.md)
 - [Change or extend the templates](cookbook/extend-the-templates.md)

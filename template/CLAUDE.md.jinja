@@ -23,6 +23,13 @@
   any tool that writes, sends or spends.
 - Tests script the model with `FunctionModel`. They never call a real one.
 {% endif %}
+{% if is_fullstack %}
+- API routes live under `/api`. After changing one, run `make client`. Never edit `schema.d.ts` by hand.
+- In `web/`, call the API only through `api` and `unwrap`, inside hooks in a feature's `queries.ts`.
+  Every page handles loading, errors and an empty result.
+- Never store tokens where scripts can read them. The session cookie is enough.
+- Add web packages with `npm --prefix web install NAME`. Run `make e2e` after changing sign-in or routing.
+{% endif %}
 - Tests go through HTTP against a real database. Do not mock the database.
 {% endif %}
 - Record choices that are hard to reverse in `docs/decisions/`.

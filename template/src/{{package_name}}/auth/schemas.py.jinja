@@ -10,6 +10,13 @@ class UserIn(BaseModel):
     password: SecretStr = Field(min_length=12, max_length=128)
 
 
+{% if is_fullstack %}
+class Credentials(BaseModel):
+    email: str = Field(max_length=254)
+    password: SecretStr = Field(max_length=128)
+
+
+{% endif %}
 class UserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

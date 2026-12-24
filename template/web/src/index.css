@@ -1,0 +1,27 @@
+@import "tailwindcss";
+
+/* Change these to restyle the app. Each has a light and a dark value. */
+@theme {
+  --color-page: light-dark(#fafafa, #111113);
+  --color-card: light-dark(#ffffff, #1b1b1f);
+  --color-line: light-dark(#8a8a94, #71717c);
+  --color-ink: light-dark(#18181b, #f4f4f5);
+  --color-muted: light-dark(#5b5b66, #a6a6b0);
+  --color-accent: light-dark(#4338ca, #a5b4fc);
+  --color-on-accent: light-dark(#ffffff, #1e1b4b);
+  --color-danger: light-dark(#b91c1c, #fca5a5);
+}
+
+@layer base {
+  :root {
+    color-scheme: light dark;
+  }
+
+  body {
+    @apply bg-page text-ink;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-accent;
+  }
+}

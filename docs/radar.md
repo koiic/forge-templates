@@ -23,10 +23,19 @@ Last reviewed: 2026-12-24
 | Embeddings | bge-small through fastembed | Voyage, larger open models | `make eval` improves enough to justify a service |
 | Evals | Pydantic Evals | Inspect, Braintrust | We need shared dashboards or human review |
 | Tracing | OpenTelemetry | Logfire, Langfuse | Never for the standard; the viewer is a free choice |
+| Web framework | React, Vite | Next.js, Svelte, HTMX | Most projects need server rendering |
+| Web language | TypeScript 7 | | |
+| API client | openapi-typescript, openapi-fetch | Hey API, Orval | It still needs its own TypeScript 5 when an alternative does not |
+| Server data in the web app | TanStack Query | SWR | It is no longer maintained |
+| Web lint and format | Biome | Oxlint with Prettier, ESLint | We need a rule that only ESLint has |
+| Styles | Tailwind CSS | CSS Modules | It blocks a content security policy or slows builds |
+| Web packages | npm | pnpm, Bun | Installs become slow, or a project has many web packages |
+| Web tests | Vitest, Playwright | | |
 | Git hooks | prek | pre-commit | It breaks on a hook that pre-commit runs |
 | Templates | Copier | Cookiecutter with Cruft | `copier update` stops being reliable |
 
 ## Changes
 
+- 2026-12-24: added the web tools. Neither openapi-typescript nor Hey API runs on TypeScript 7 yet.
 - 2026-12-24: added the RAG tools.
 - 2026-12-24: first version.

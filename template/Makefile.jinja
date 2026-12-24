@@ -1,11 +1,23 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup format check test{% if is_api %} dev migrate migration up down{% endif %}{% if is_rag %} eval eval-answers traces{% endif +%}
+.PHONY: help setup format check test{% if is_api %} dev migrate migration up down{% endif %}{% if is_fullstack %} dev-api dev-web client e2e{% endif %}{% if is_rag %} eval eval-answers traces{% endif +%}
+{% if is_api %}
+
+# To run several projects at once: make dev PORT=8001{{ " WEB_PORT=5174" if is_fullstack }}
+export PORT ?= 8000
+{% if is_fullstack %}
+export WEB_PORT ?= 5173
+{% endif %}
+{% endif %}
 
 help: ## Show this help
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
 
 setup: ## Install dependencies and git hooks
 	uv sync
+{% if is_fullstack %}
+	npm --prefix web install
+	$(MAKE) client
+{% endif %}
 {% if is_api %}
 	test -f .env || cp .env.example .env
 {% endif %}
@@ -14,23 +26,59 @@ setup: ## Install dependencies and git hooks
 format: ## Format and auto-fix
 	uv run ruff format
 	uv run ruff check --fix
+{% if is_fullstack %}
+	npm --prefix web run format
+{% endif %}
 
 check: ## Everything CI runs: lint, types, tests
 	uv run ruff format --check
 	uv run ruff check
 	uv run ty check
 	uv run pytest
+{% if is_fullstack %}
+	uv run python -m {{ package_name }}.openapi > web/openapi.json
+	npm --prefix web run client:check
+	npm --prefix web run check
+{% endif %}
 
 test: ## Run the tests
 	uv run pytest
 {% if is_api %}
 
+{% if is_fullstack %}
+dev: ## Run the API and the web app locally with auto-reload
+{% else %}
 dev: ## Run the API locally with auto-reload
+{% endif %}
 {% if db == 'postgres' %}
 	docker compose up --detach --wait db
 {% endif %}
 	uv run alembic upgrade head
-	uv run uvicorn {{ package_name }}.main:create_app --factory --reload
+{% if is_fullstack %}
+	$(MAKE) --jobs 2 dev-api dev-web
+
+dev-api:
+	uv run uvicorn {{ package_name }}.main:create_app --factory --reload --reload-dir src --port $(PORT)
+
+dev-web:
+	npm --prefix web run dev
+
+client: ## Regenerate the typed API client after changing the API
+	uv run python -m {{ package_name }}.openapi > web/openapi.json
+	npm --prefix web run client
+
+# A separate stack on its own port, so tests never touch your development data.
+E2E_PORT ?= 8100
+E2E = PORT=$(E2E_PORT) DB_PORT=0 docker compose --project-name {{ project_name }}-e2e-$(E2E_PORT)
+
+e2e: ## Test the real app in a browser (needs Docker)
+	npm --prefix web exec -- playwright install chromium
+	$(E2E) up --build --wait
+	BASE_URL=http://127.0.0.1:$(E2E_PORT) npm --prefix web run e2e; \
+		status=$$?; $(E2E) down --volumes --rmi local; exit $$status
+{% else %}
+	uv run uvicorn {{ package_name }}.main:create_app --factory --reload --port $(PORT)
+{% endif %}
 
 migrate: ## Apply database migrations
 	uv run alembic upgrade head

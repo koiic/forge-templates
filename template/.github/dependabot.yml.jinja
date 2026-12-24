@@ -5,6 +5,13 @@ updates:
     schedule: { interval: weekly }
     groups:
       python: { patterns: ["*"] }
+{% if is_fullstack %}
+  - package-ecosystem: npm
+    directory: /web
+    schedule: { interval: weekly }
+    groups:
+      web: { patterns: ["*"] }
+{% endif %}
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }

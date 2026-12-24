@@ -20,7 +20,7 @@ services:
       POSTGRES_PASSWORD: app
       POSTGRES_DB: app
     ports:
-      - "127.0.0.1:5433:5432"
+      - "127.0.0.1:${DB_PORT:-5433}:5432"
     volumes:
       - data:/var/lib/postgresql
     healthcheck:
@@ -52,7 +52,7 @@ services:
   api:
     <<: *app
     ports:
-      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:${PORT:-8000}:8000"
     depends_on:
       migrate: { condition: service_completed_successfully }
     healthcheck:
@@ -60,7 +60,7 @@ services:
         - CMD
         - python
         - -c
-        - import urllib.request; urllib.request.urlopen("http://127.0.0.1:8000/health/ready")
+        - import urllib.request; urllib.request.urlopen("http://127.0.0.1:8000{{ "/api" if is_fullstack }}/health/ready")
       interval: 5s
       timeout: 3s
       retries: 10

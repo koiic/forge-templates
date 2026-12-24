@@ -5,4 +5,9 @@
 !src
 !migrations
 !alembic.ini
+{% if is_fullstack %}
+!web
+**/node_modules
+web/dist
+{% endif %}
 **/__pycache__

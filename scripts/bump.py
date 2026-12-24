@@ -59,6 +59,16 @@ def pypi_releases(package: str) -> list[tuple[str, datetime]]:
 
 
 @cache
+def npm_releases(package: str) -> list[tuple[str, datetime]]:
+    info = fetch(f"https://registry.npmjs.org/{package.replace('/', '%2f')}")
+    return [
+        (version, datetime.fromisoformat(info["time"][version]))
+        for version, details in info["versions"].items()
+        if "deprecated" not in details
+    ]
+
+
+@cache
 def action_releases(repository: str) -> list[tuple[str, datetime]]:
     releases = fetch(f"https://api.github.com/repos/{repository}/releases?per_page=50")
     return [
@@ -74,6 +84,14 @@ def bump_dependencies(text: str) -> str:
         return f'"{name}{extras or ""}>={newer(current, pypi_releases(name))}"'
 
     return re.sub(r'"([\w-]+)(\[[\w,]+\])?>=([\d.]+)"', replace, text)
+
+
+def bump_npm(text: str) -> str:
+    return re.sub(
+        r'"(@?[\w./-]+)": "\^([\d.]+)"',
+        lambda match: f'"{match[1]}": "^{newer(match[2], npm_releases(match[1]))}"',
+        text,
+    )
 
 
 def bump_actions(text: str) -> str:
@@ -108,7 +126,8 @@ def main() -> None:
     edits = {
         TEMPLATE / "pyproject.toml.jinja": [bump_dependencies, bump_uv_build],
         TEMPLATE / "Dockerfile.jinja": [bump_uv_image],
-        **{path: [bump_actions] for path in (TEMPLATE / ".github/workflows").glob("*.yml")},
+        TEMPLATE / "web/package.json.jinja": [bump_npm],
+        **{path: [bump_actions] for path in (TEMPLATE / ".github/workflows").glob("*.yml*")},
     }
     for path, bumps in edits.items():
         before = after = path.read_text()

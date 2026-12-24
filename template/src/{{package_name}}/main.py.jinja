@@ -1,3 +1,4 @@
+{% set prefix = ', prefix="/api"' if is_fullstack else '' %}
 """Builds the application."""
 
 from collections.abc import AsyncGenerator
@@ -32,6 +33,9 @@ from .settings import Settings
 {% if is_rag %}
 from .tracing import configure_tracing
 {% endif %}
+{% if is_fullstack %}
+from .web import serve_web
+{% endif %}
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -48,7 +52,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         yield
         await engine.dispose()
 
+{% if is_fullstack %}
+    app = FastAPI(
+        title="{{ project_name }}",
+        lifespan=lifespan,
+        docs_url="/api/docs",
+        redoc_url=None,
+        openapi_url="/api/openapi.json",
+    )
+{% else %}
     app = FastAPI(title="{{ project_name }}", lifespan=lifespan)
+{% endif %}
     app.state.settings = settings
 {% if is_rag %}
     app.state.model = build_model(settings)
@@ -58,14 +72,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 {% endif %}
     app.add_middleware(RequestLogMiddleware)
     errors.install(app)
-    app.include_router(health.router)
+    app.include_router(health.router{{ prefix }})
 {% if auth == 'jwt' %}
-    app.include_router(auth_router)
+    app.include_router(auth_router{{ prefix }})
 {% endif %}
 {% if is_rag %}
     app.include_router(documents_router)
     app.include_router(assistant_router)
 {% else %}
-    app.include_router(notes_router)
+    app.include_router(notes_router{{ prefix }})
+{% endif %}
+{% if is_fullstack %}
+    if settings.web_dir:
+        serve_web(app, settings.web_dir)
 {% endif %}
     return app

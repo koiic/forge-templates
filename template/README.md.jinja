@@ -4,7 +4,7 @@
 
 ## Quick start
 
-You need [uv](https://docs.astral.sh/uv/){% if is_api %} and Docker{% endif +%}.
+You need [uv](https://docs.astral.sh/uv/){% if is_fullstack %}, [Node.js](https://nodejs.org) 24.15 or newer, and Docker{% elif is_api %} and Docker{% endif +%}.
 
 ```bash
 make setup
@@ -26,7 +26,15 @@ uv tool install .
 make dev
 ```
 
+{% if is_fullstack %}
+Then open http://127.0.0.1:5173. The API reference is at http://127.0.0.1:8000/api/docs. To run the
+production build in Docker instead, use `make up` and open http://127.0.0.1:8000.
+
+After changing the API, run `make client` to update the types that the web app uses.
+`make e2e` tests the whole app in a real browser.
+{% else %}
 Then open http://127.0.0.1:8000/docs. To run the whole stack in Docker instead, use `make up`.
+{% endif %}
 {% if is_rag %}
 
 To get answers, the app needs access to Claude: put `ANTHROPIC_API_KEY` in `.env`, or run
@@ -48,6 +56,10 @@ To see each search and model call, run `make traces`, uncomment `OTEL_EXPORTER_O
 {% endif %}
 {% endif %}
 
+{% if is_api %}
+If a port is taken, run `make dev PORT=8001{{ " WEB_PORT=5174" if is_fullstack }}`{% if db == 'postgres' %}, and change the database port in `.env`{% endif %}.
+
+{% endif %}
 Run `make` to see every command, and `make check` before you push.
 
 ## Layout
@@ -65,6 +77,12 @@ Run `make` to see every command, and `make check` before you push.
 | `evals/` | Example documents and questions, to measure quality |
 {% else %}
 | `src/{{ package_name }}/notes/` | Example feature: copy its shape for new ones |
+{% if is_fullstack %}
+| `web/src/notes/` | The same feature in the web app |
+| `web/src/api/` | API client. `schema.d.ts` is generated |
+| `web/src/index.css` | Colours, for light and dark mode |
+| `web/e2e/` | Browser tests |
+{% endif %}
 {% endif %}
 {% if auth == 'jwt' %}
 | `src/{{ package_name }}/auth/` | Sign-up, sign-in and the current user |
@@ -87,7 +105,7 @@ Run `make` to see every command, and `make check` before you push.
 - Put it behind a proxy that handles TLS and rate limiting. Neither is included here.
 {% if auth == 'jwt' %}
 - Email verification, password reset and token revocation are not included. An access token
-  works until it expires (`ACCESS_TOKEN_MINUTES`, 30 by default).
+  works until it expires (`ACCESS_TOKEN_MINUTES`, {{ "12 hours" if is_fullstack else "30" }} by default).
 {% endif %}
 {% endif %}
 {% if project_type == 'cli' and publish %}

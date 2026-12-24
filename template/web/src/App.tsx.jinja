@@ -1,0 +1,57 @@
+import { Link, Route, Routes } from "react-router";
+{% if auth == 'jwt' %}
+import { AuthPage } from "./auth/AuthPage";
+import { useMe, useSignOut } from "./auth/session";
+{% endif %}
+import { APP_NAME } from "./config";
+import { NotePage } from "./notes/NotePage";
+import { NotesPage } from "./notes/NotesPage";
+{% if auth == 'jwt' %}
+import { ErrorMessage, QuietButton } from "./ui";
+{% endif %}
+
+export function App() {
+{% if auth == 'jwt' %}
+  const me = useMe();
+  const signOut = useSignOut();
+
+{% endif %}
+  return (
+    <div className="mx-auto max-w-2xl px-4 py-8">
+      <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
+        <Link to="/" className="font-semibold text-xl">
+          {APP_NAME}
+        </Link>
+{% if auth == 'jwt' %}
+        {me.data && (
+          <div className="flex flex-wrap items-center gap-4">
+            <span className="break-all text-muted">{me.data.email}</span>
+            <QuietButton onClick={() => signOut.mutate()} disabled={signOut.isPending}>
+              Sign out
+            </QuietButton>
+          </div>
+        )}
+{% endif %}
+      </header>
+      <main>
+{% if auth == 'jwt' %}
+        <ErrorMessage error={me.error ?? signOut.error} />
+        {me.data === null && <AuthPage />}
+        {me.data && (
+          <Routes>
+            <Route path="/" element={<NotesPage />} />
+            <Route path="/notes/:noteId" element={<NotePage />} />
+            <Route path="*" element={<p>Page not found.</p>} />
+          </Routes>
+        )}
+{% else %}
+        <Routes>
+          <Route path="/" element={<NotesPage />} />
+          <Route path="/notes/:noteId" element={<NotePage />} />
+          <Route path="*" element={<p>Page not found.</p>} />
+        </Routes>
+{% endif %}
+      </main>
+    </div>
+  );
+}

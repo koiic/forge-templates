@@ -17,3 +17,11 @@ repos:
         language: system
         types_or: [python, pyi]
         pass_filenames: false
+{% if is_fullstack %}
+      - id: biome
+        name: biome
+        entry: npm --prefix web run format
+        language: system
+        files: ^web/
+        pass_filenames: false
+{% endif %}

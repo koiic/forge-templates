@@ -1,0 +1,13 @@
+{
+  "name": "api-client",
+  "description": "Separate from the app because the generator needs TypeScript 5, and the app uses 7.",
+  "private": true,
+  "scripts": {
+    "generate": "openapi-typescript ../../openapi.json --output ../../src/api/schema.d.ts",
+    "check": "openapi-typescript ../../openapi.json --output ../../src/api/schema.d.ts --check"
+  },
+  "dependencies": {
+    "openapi-typescript": "^7.13.0",
+    "typescript": "^5.9.3"
+  }
+}

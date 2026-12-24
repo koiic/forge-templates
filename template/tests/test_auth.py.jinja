@@ -59,3 +59,26 @@ def test_bad_tokens_are_rejected(client: TestClient, settings: Settings) -> None
         if client.get("/auth/me", headers={"Authorization": f"Bearer {token}"}).status_code != 401
     ]
     assert accepted == []
+{% if is_fullstack %}
+
+
+@pytest.mark.usefixtures("alice")
+def test_browser_session(client: TestClient) -> None:
+    credentials = {"email": "Alice@example.com", "password": PASSWORD}
+    response = client.post("/auth/session", json=credentials)
+    assert response.json()["email"] == "alice@example.com"
+    cookie = response.headers["set-cookie"]
+    assert all(flag in cookie for flag in ("HttpOnly", "Secure", "SameSite=strict"))
+
+    assert client.get("/auth/me").status_code == 200
+    assert client.delete("/auth/session").status_code == 204
+    assert client.get("/auth/me").status_code == 401
+
+
+@pytest.mark.usefixtures("alice")
+def test_browser_session_needs_the_right_password(client: TestClient) -> None:
+    credentials = {"email": "alice@example.com", "password": "wrong password"}
+    response = client.post("/auth/session", json=credentials)
+    assert response.status_code == 401
+    assert "set-cookie" not in response.headers
+{% endif %}

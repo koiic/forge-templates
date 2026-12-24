@@ -1,0 +1,27 @@
+import { {% if auth == 'jwt' %}MutationCache, QueryCache, {% endif %}QueryClient } from "@tanstack/react-query";
+import { ApiError } from "./client";
+
+export function createQueryClient(): QueryClient {
+{% if auth == 'jwt' %}
+  // When a session ends, show the sign-in form instead of errors.
+  const onError = (error: Error) => {
+    if (error instanceof ApiError && error.status === 401) {
+      client.setQueryData(["me"], null);
+    }
+  };
+  const client = new QueryClient({
+    queryCache: new QueryCache({ onError }),
+    mutationCache: new MutationCache({ onError }),
+    defaultOptions: { queries: { retry } },
+  });
+  return client;
+{% else %}
+  return new QueryClient({ defaultOptions: { queries: { retry } } });
+{% endif %}
+}
+
+/** A request that the API rejected will be rejected again. Only retry other failures. */
+function retry(failures: number, error: Error): boolean {
+  const rejected = error instanceof ApiError && error.status < 500;
+  return !rejected && failures < 2;
+}

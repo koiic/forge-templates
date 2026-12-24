@@ -79,6 +79,15 @@ def test_rag_replaces_the_notes_example(tmp_path: Path) -> None:
     assert not any("evals" in path or "documents" in path for path in api)
 
 
+def test_fullstack_adds_a_web_app(tmp_path: Path) -> None:
+    web = files(forge_new(["fullstack"], tmp_path / "a"))
+    no_auth = files(forge_new(["fullstack", "--auth", "none"], tmp_path / "b"))
+    api = files(forge_new(["api"], tmp_path / "c"))
+    assert {"web/src/auth/AuthPage.tsx", "web/src/App.tsx", "src/my_app/web.py"} <= web - api
+    assert api <= web
+    assert not any("auth" in path for path in no_auth)
+
+
 def test_awkward_description(tmp_path: Path) -> None:
     description = r"""It's "quoted" \ café 🎉"""
     project = forge_new(["cli"], tmp_path, "my-app", "--description", description)
@@ -142,7 +151,7 @@ def test_update_merges_template_changes(tmp_path: Path, monkeypatch: pytest.Monk
     readme.write_text(readme.read_text() + "\nMy own notes.\n")
     commit(project)
 
-    with (template / "template" / ".gitignore").open("a") as gitignore:
+    with (template / "template" / ".gitignore.jinja").open("a") as gitignore:
         gitignore.write("new-in-v2/\n")
     commit(template)
     git("tag", "v0.2.0", cwd=template)

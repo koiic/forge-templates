@@ -21,6 +21,8 @@ def package(variant: str, output: Path, source: str) -> None:
         )
         project = Path(folder) / "my-app"
         shutil.rmtree(project / ".venv")
+        for modules in ("web/node_modules", "web/tools/api-client/node_modules"):
+            shutil.rmtree(project / modules, ignore_errors=True)
         # Point `forge update` at the published template instead of this checkout.
         answers = project / ".copier-answers.yml"
         text = answers.read_text()

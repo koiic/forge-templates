@@ -26,6 +26,12 @@ def test_dependencies_only_move_up(monkeypatch: pytest.MonkeyPatch) -> None:
     assert text == '"a>=1.5.0", "b[x]>=1.5.0", "c>=2.0.0", "uv_build>=1.5.0,<1.6"'
 
 
+def test_web_packages_only_move_up(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(bump, "npm_releases", lambda _name: [("1.5.0", OLD)])
+    text = '"@a/b": "^1.4.0", "c": "^2.0.0", "node": ">=1.0"'
+    assert bump.bump_npm(text) == '"@a/b": "^1.5.0", "c": "^2.0.0", "node": ">=1.0"'
+
+
 def test_actions_stay_pinned_to_a_commit(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(bump, "action_releases", lambda _repository: [("v2.0.0", OLD)])
     monkeypatch.setattr(bump, "fetch", lambda _url: {"sha": "b" * 40})

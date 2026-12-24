@@ -6,6 +6,12 @@ dist/
 .pytest_cache/
 .ruff_cache/
 .env
+{% if is_fullstack %}
+node_modules/
+web/openapi.json
+web/test-results/
+web/playwright-report/
+{% endif %}
 *.db
 *.db-shm
 *.db-wal

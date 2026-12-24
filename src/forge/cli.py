@@ -120,6 +120,9 @@ def create(
 
     if install:
         run("uv", "sync", "--quiet", cwd=target)
+        if project_type == "fullstack":
+            run("npm", "--prefix", "web", "install", "--no-audit", "--no-fund", cwd=target)
+            run("make", "client", cwd=target)
     if git:
         run("git", "init", "--quiet", "--initial-branch=main", cwd=target)
         run("git", "add", "--all", cwd=target)
@@ -171,6 +174,19 @@ def new_rag(
     create("rag", name, description, into, git, install, auth=auth.value)
 
 
+@new.command("fullstack")
+def new_fullstack(
+    name: Name,
+    description: Description = None,
+    auth: Annotated[Auth, typer.Option(help="Authentication.")] = Auth.jwt,
+    into: Into = Path(),
+    git: Git = True,
+    install: Install = True,
+) -> None:
+    """A web app: React and TypeScript on top of the API, with a generated client."""
+    create("fullstack", name, description, into, git, install, auth=auth.value)
+
+
 @app.command()
 def update(
     project: Annotated[Path, typer.Argument(help="Project to update.", file_okay=False)] = Path(),
@@ -191,4 +207,6 @@ def update(
         copier.run_update(project, defaults=True, overwrite=True, quiet=True)
     except (CopierError, ValueError) as error:
         raise fail(str(error)) from error
-    typer.secho("Updated. Review with `git diff`, then run `uv sync` and `make check`.", fg="green")
+    typer.secho(
+        "Updated. Review with `git diff`, then run `make setup` and `make check`.", fg="green"
+    )

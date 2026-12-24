@@ -1,6 +1,6 @@
 ---
 name: new-project
-description: Start a new Python project from the user's own maintained templates with the `forge` command. Use whenever the user wants to create, scaffold, bootstrap or start a new command-line tool, API, backend, service, or RAG / document question-answering app in Python, even if they do not mention templates or forge. Not for adding to an existing project, or for one-off scripts.
+description: Start a new project from the user's own maintained templates with the `forge` command. Use whenever the user wants to create, scaffold, bootstrap or start a new command-line tool, API, backend, service, RAG / document question-answering app, or web app with a user interface, even if they do not mention templates or forge. Not for adding to an existing project, or for one-off scripts.
 ---
 
 # Start a new project with forge
@@ -14,6 +14,7 @@ that setup by hand.
    |---|---|
    | A command-line tool | `forge new cli NAME` (`--publish` for PyPI releases) |
    | An API, backend or service | `forge new api NAME` (`--db postgres\|sqlite`, `--auth jwt\|none`) |
+   | A web app with pages people use (React and FastAPI) | `forge new fullstack NAME` (`--auth jwt\|none`) |
    | Answers or chat based on documents (RAG) | `forge new rag NAME` (`--auth jwt\|none`) |
 
    Use the defaults (Postgres, JWT) unless the request points elsewhere, and say which options you
@@ -26,11 +27,11 @@ that setup by hand.
 3. In the new project, read `CLAUDE.md` and follow it. Run `make setup`, then `make check` to confirm
    a clean start before you change anything.
 
-4. Build what the user asked for. `notes/` (API) and `count` (CLI) are examples: copy their shape for
+4. Build what the user asked for. `notes/` (API, and `web/src/notes/` in a web app) and `count` (CLI) are examples: copy their shape for
    the real feature, then remove the example along with its tests, and its migration if nothing has
    been deployed. For RAG, keep the structure and replace the example documents and questions in
    `evals/` with the user's own.
 
 If `forge` is not installed, say so and point to `make install` in the templates repository. If no
-type fits, such as a frontend or data pipeline, say that forge has no template for it yet. Offer
+type fits, such as a data pipeline or mobile app, say that forge has no template for it yet. Offer
 `forge new api` as a base where a backend would help.

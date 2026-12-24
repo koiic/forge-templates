@@ -17,15 +17,21 @@ project_type:
     Command-line tool: cli
     HTTP API: api
     RAG app, an API that answers questions from documents: rag
+    Full-stack web app: fullstack
 
 is_api:
   type: bool
-  default: "{{ project_type in ['api', 'rag'] }}"
+  default: "{{ project_type in ['api', 'rag', 'fullstack'] }}"
   when: false
 
 is_rag:
   type: bool
   default: "{{ project_type == 'rag' }}"
+  when: false
+
+is_fullstack:
+  type: bool
+  default: "{{ project_type == 'fullstack' }}"
   when: false
 
 project_name:
@@ -41,7 +47,7 @@ project_name:
 description:
   type: str
   help: One-line description
-  default: "{{ {'cli': 'A command-line tool.', 'api': 'An HTTP API.', 'rag': 'Answers questions from documents.'}[project_type] }}"
+  default: "{{ {'cli': 'A command-line tool.', 'api': 'An HTTP API.', 'rag': 'Answers questions from documents.', 'fullstack': 'A web app.'}[project_type] }}"
   validator: "{% if '\n' in description %}Keep it on one line.{% endif %}"
 
 author_name:
@@ -119,3 +125,11 @@ _exclude:
   - "{% if not is_rag %}/tests/test_search.py{% endif %}"
   - "{% if not is_rag %}/tests/test_text.py{% endif %}"
   - "{% if not is_rag %}/docs/decisions/0003-rag.md{% endif %}"
+  # fullstack only
+  - "{% if not is_fullstack %}/web{% endif %}"
+  - "{% if not is_fullstack %}/src/*/web.py{% endif %}"
+  - "{% if not is_fullstack %}/src/*/openapi.py{% endif %}"
+  - "{% if not is_fullstack %}/tests/test_web.py{% endif %}"
+  - "{% if not is_fullstack %}/docs/decisions/0004-web.md{% endif %}"
+  # fullstack with auth only
+  - "{% if auth != 'jwt' %}/web/src/auth{% endif %}"

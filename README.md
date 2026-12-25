@@ -89,3 +89,7 @@ Actions to create and approve pull requests".
 
 `make check` renders every variant in seconds. `make verify` generates each one for real, runs its
 own CI checks and builds its Docker image.
+
+## License
+
+[MIT](LICENSE)

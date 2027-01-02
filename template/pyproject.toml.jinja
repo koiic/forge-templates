@@ -19,7 +19,7 @@ dependencies = [
 {% if is_fde %}
     "authlib>=1.10.0",
 {% endif %}
-    "fastapi>=0.168.4",
+    "fastapi>=0.168.5",
 {% if is_rag %}
     "fastembed>=0.10.0",
 {% if is_fde %}
@@ -53,24 +53,24 @@ dependencies = [
     "pyjwt>=2.15.1",
 {% endif %}
 {% if auth == 'jwt' or is_rag %}
-    "python-multipart>=0.0.20",
+    "python-multipart>=0.0.37",
 {% endif %}
     "sqlalchemy[asyncio]>=2.1.10",
     "structlog>=26.1.0",
     "uvicorn[standard]>=0.58.0",
 {% elif project_type == 'data' %}
-    "dagster>=1.13.30",
-    "dagster-dbt>=0.29.30",
-    "dagster-webserver>=1.13.30",
+    "dagster>=1.13.35",
+    "dagster-dbt>=0.29.35",
+    "dagster-webserver>=1.13.35",
     "dbt-core>=1.12.8,<2",
     "dbt-duckdb>=1.12.0",
-    "dlt[duckdb]>=1.33.0",
+    "dlt[duckdb]>=1.34.0",
     "duckdb>=2.0.1",
     "pydantic-settings>=2.16.4",
 {% else %}
     "pydantic-settings>=2.16.4",
     "structlog>=26.1.0",
-    "typer>=0.29.5",
+    "typer>=0.30.0",
 {% endif %}
 ]
 {% if project_type == 'cli' %}
